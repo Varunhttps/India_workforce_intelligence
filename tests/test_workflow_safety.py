@@ -65,7 +65,10 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
             "      - name: Publish updated research history to a reviewable branch", 1
         )[1]
         self.assertIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", push_step)
+        self.assertIn("EXPECTED_AUTOMATION_SHA", push_step)
+        self.assertIn('remote_sha="$EXPECTED_AUTOMATION_SHA"', push_step)
         self.assertIn('git -c credential.helper="$credential_helper" push origin "HEAD:refs/heads/${BRANCH}"', push_step)
+        self.assertIn('--force-with-lease="refs/heads/${BRANCH}:${remote_sha}"', push_step)
         self.assertIn("--force-with-lease", push_step)
         self.assertIn("gh pr create --draft", push_step)
         self.assertNotIn("HEAD:main", push_step)
@@ -86,11 +89,13 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         restore_step = research_job.split(
             "      - name: Restore cumulative research history from automation branch", 1
         )[1].split("      - name: Run research and update the persistent Google Sheet", 1)[0]
-        self.assertIn("git ls-remote --exit-code origin", restore_step)
+        self.assertIn("git ls-remote origin", restore_step)
         self.assertIn("git fetch --no-tags origin", restore_step)
+        self.assertIn("git rev-parse FETCH_HEAD", restore_step)
         self.assertIn("git show", restore_step)
         self.assertIn("data/findings_history.jsonl", restore_step)
         self.assertIn("data/source_history.jsonl", restore_step)
+        self.assertIn("automation_sha=", restore_step)
         self.assertIn("findings_sha", restore_step)
         self.assertIn("sources_sha", restore_step)
         publish_step = research_job.split(
