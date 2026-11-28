@@ -74,7 +74,7 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertNotIn("HEAD:main", push_step)
         self.assertIn("credential_helper", push_step)
         self.assertIn("rm -f", push_step)
-        self.assertEqual(push_step.count("\nEOF\n"), 2, "bash heredoc delimiters must be unindented")
+        self.assertEqual(push_step.count("\n          EOF\n"), 2, "bash heredoc delimiters must be unindented")
 
     def test_generated_history_is_validated_and_tested_before_publish(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
