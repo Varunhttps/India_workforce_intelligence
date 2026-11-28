@@ -177,7 +177,7 @@ jobs:
             GitHub suppresses PR-triggered workflows for PRs created with GITHUB_TOKEN, so tests are verified within this run.
 
             Workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
-            EOF
+          EOF
             )"
             gh pr create --draft --base main --head "$BRANCH" --title "Update weekly workforce research history" --body "$body"
           fi
