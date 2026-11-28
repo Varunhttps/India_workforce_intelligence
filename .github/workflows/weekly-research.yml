@@ -65,6 +65,23 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Restore cumulative research history from automation branch
+        id: restore_history
+        run: |
+          set -euo pipefail
+          BRANCH="automation/weekly-research-history"
+          if git ls-remote --exit-code origin "refs/heads/${BRANCH}" >/dev/null; then
+            git fetch --no-tags origin "refs/heads/${BRANCH}"
+            for history_file in data/findings_history.jsonl data/source_history.jsonl; do
+              if git cat-file -e "FETCH_HEAD:${history_file}" 2>/dev/null; then
+                git show "FETCH_HEAD:${history_file}" > "${history_file}"
+              fi
+            done
+          else
+            echo "Automation history branch not found; using main history."
+          fi
+          echo "findings_sha=$(sha256sum data/findings_history.jsonl | awk '{print $1}')" >> "$GITHUB_OUTPUT"
+          echo "sources_sha=$(sha256sum data/source_history.jsonl | awk '{print $1}')" >> "$GITHUB_OUTPUT"
       - name: Run research and update the persistent Google Sheet
         env:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
@@ -110,14 +127,22 @@ jobs:
       - name: Publish updated research history to a reviewable branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_FINDINGS_SHA: ${{ steps.restore_history.outputs.findings_sha }}
+          BASE_SOURCES_SHA: ${{ steps.restore_history.outputs.sources_sha }}
         run: |
           set -euo pipefail
           BRANCH="automation/weekly-research-history"
+          current_findings_sha="$(sha256sum data/findings_history.jsonl | awk '{print $1}')"
+          current_sources_sha="$(sha256sum data/source_history.jsonl | awk '{print $1}')"
+          if [[ "$current_findings_sha" == "$BASE_FINDINGS_SHA" && "$current_sources_sha" == "$BASE_SOURCES_SHA" ]]; then
+            echo "No new history changes compared with the existing automation branch; skipping PR update."
+            exit 0
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/findings_history.jsonl data/source_history.jsonl
           if git diff --cached --quiet; then
-            echo "No research-history changes; skipping PR update."
+            echo "No research-history changes compared with main."
             exit 0
           fi
           git diff --cached --check
