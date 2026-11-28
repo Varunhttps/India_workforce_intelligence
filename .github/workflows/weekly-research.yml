@@ -70,16 +70,19 @@ jobs:
         run: |
           set -euo pipefail
           BRANCH="automation/weekly-research-history"
-          if git ls-remote --exit-code origin "refs/heads/${BRANCH}" >/dev/null; then
+          remote_sha="$(git ls-remote origin "refs/heads/${BRANCH}" | awk '{print $1}')"
+          if [ -n "$remote_sha" ]; then
             git fetch --no-tags origin "refs/heads/${BRANCH}"
+            remote_sha="$(git rev-parse FETCH_HEAD)"
             for history_file in data/findings_history.jsonl data/source_history.jsonl; do
-              if git cat-file -e "FETCH_HEAD:${history_file}" 2>/dev/null; then
-                git show "FETCH_HEAD:${history_file}" > "${history_file}"
+              if git cat-file -e "${remote_sha}:${history_file}" 2>/dev/null; then
+                git show "${remote_sha}:${history_file}" > "${history_file}"
               fi
             done
           else
             echo "Automation history branch not found; using main history."
           fi
+          echo "automation_sha=${remote_sha}" >> "$GITHUB_OUTPUT"
           echo "findings_sha=$(sha256sum data/findings_history.jsonl | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           echo "sources_sha=$(sha256sum data/source_history.jsonl | awk '{print $1}')" >> "$GITHUB_OUTPUT"
       - name: Run research and update the persistent Google Sheet
@@ -118,7 +121,7 @@ jobs:
                   try:
                       record = json.loads(line)
                   except json.JSONDecodeError as exc:
-                      raise SystemExit(f"{path}:{line_no}: invalid JSON: {exc}") from exc
+                      raise SystemExit(f"{path}:{line_no}: invalid JSON: {exc") from exc
                   if not isinstance(record, dict):
                       raise SystemExit(f"{path}:{line_no}: record must be a JSON object")
           PY
@@ -127,6 +130,7 @@ jobs:
       - name: Publish updated research history to a reviewable branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXPECTED_AUTOMATION_SHA: ${{ steps.restore_history.outputs.automation_sha }}
           BASE_FINDINGS_SHA: ${{ steps.restore_history.outputs.findings_sha }}
           BASE_SOURCES_SHA: ${{ steps.restore_history.outputs.sources_sha }}
         run: |
@@ -147,7 +151,7 @@ jobs:
           fi
           git diff --cached --check
           git commit -m "Update workforce research history"
-          remote_sha="$(git ls-remote origin "refs/heads/${BRANCH}" | awk '{print $1}')"
+          remote_sha="$EXPECTED_AUTOMATION_SHA"
           credential_helper="$RUNNER_TEMP/git-credential-helper.sh"
           cat > "$credential_helper" <<'EOF'
           #!/bin/sh
