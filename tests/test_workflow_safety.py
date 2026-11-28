@@ -80,6 +80,26 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertIn("      - name: Run regression tests against generated history", research_job)
         self.assertIn("      - name: Publish updated research history to a reviewable branch", research_job)
 
+    def test_cumulative_history_is_restored_before_research_and_only_new_changes_publish(self):
+        workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+        research_job = _job_block(workflow, "weekly-research")
+        restore_step = research_job.split(
+            "      - name: Restore cumulative research history from automation branch", 1
+        )[1].split("      - name: Run research and update the persistent Google Sheet", 1)[0]
+        self.assertIn("git ls-remote --exit-code origin", restore_step)
+        self.assertIn("git fetch --no-tags origin", restore_step)
+        self.assertIn("git show", restore_step)
+        self.assertIn("data/findings_history.jsonl", restore_step)
+        self.assertIn("data/source_history.jsonl", restore_step)
+        self.assertIn("findings_sha", restore_step)
+        self.assertIn("sources_sha", restore_step)
+        publish_step = research_job.split(
+            "      - name: Publish updated research history to a reviewable branch", 1
+        )[1]
+        self.assertIn("BASE_FINDINGS_SHA", publish_step)
+        self.assertIn("BASE_SOURCES_SHA", publish_step)
+        self.assertIn("No new history changes compared with the existing automation branch", publish_step)
+
     def test_ci_workflow_is_read_only_and_does_not_persist_checkout_credentials(self):
         workflow_path = ROOT / ".github" / "workflows" / "tests.yml"
         workflow = workflow_path.read_text(encoding="utf-8")
