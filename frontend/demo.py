@@ -45,15 +45,18 @@ with st.sidebar:
         df = df[df["Industry"] == chosen].copy()
 
 source_count = df["Source URL"].loc[df["Source URL"].astype(str).str.strip() != ""].nunique()
+recurring_count = int((df["Weeks Seen"].fillna(0).astype(int) >= 2).sum())
 country_count = df.loc[df["Country"] != "Not specified", "Country"].nunique()
 latest_recorded = _parse_date_series(df["Last Seen"]).max()
 latest_recorded_label = latest_recorded.strftime("%d%m%Y") if pd.notna(latest_recorded) else "Unknown"
-k1, k2, k3, k4, k5 = st.columns(5)
+k1, k2, k3, k4, k5, k6 = st.columns(6)
 k1.metric("Research findings", len(df))
 k2.metric("Industries", df["Industry"].nunique())
 k3.metric("Countries attributed", country_count)
 k4.metric("Unique source links", source_count)
 k5.metric("Latest finding observed", latest_recorded_label)
+k6.metric("Recurring findings", recurring_count)
+st.caption("Recurring findings count items observed in at least two distinct ISO weeks.")
 st.caption("Latest finding date is based on the snapshot's Last Seen field and respects the selected industry filter.")
 
 def render_labeled_horizontal_bars(data, category, value, axis_title, height=300):
