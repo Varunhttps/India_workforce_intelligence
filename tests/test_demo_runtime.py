@@ -4,6 +4,8 @@ import unittest
 
 from streamlit.testing.v1 import AppTest
 
+from frontend.demo_data import load_demo_findings
+
 
 class OfflineDemoRuntimeSmokeTests(unittest.TestCase):
     def test_demo_renders_without_runtime_exceptions(self):
@@ -18,6 +20,11 @@ class OfflineDemoRuntimeSmokeTests(unittest.TestCase):
         metrics = {metric.label: metric.value for metric in app.metric}
         self.assertIn("Latest finding observed", metrics)
         self.assertNotEqual(metrics["Latest finding observed"], "Unknown")
+        self.assertIn("Recurring findings", metrics)
+        expected_recurring = sum(
+            1 for record in load_demo_findings() if int(record["Weeks Seen"]) >= 2
+        )
+        self.assertEqual(metrics["Recurring findings"], expected_recurring)
 
 
 if __name__ == "__main__":
