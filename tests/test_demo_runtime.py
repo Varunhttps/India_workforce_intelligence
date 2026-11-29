@@ -24,7 +24,7 @@ class OfflineDemoRuntimeSmokeTests(unittest.TestCase):
         expected_recurring = sum(
             1 for record in load_demo_findings() if int(record["Weeks Seen"]) >= 2
         )
-        self.assertEqual(metrics["Recurring findings"], expected_recurring)
+        self.assertEqual(int(metrics["Recurring findings"]), expected_recurring)
 
 
 if __name__ == "__main__":
