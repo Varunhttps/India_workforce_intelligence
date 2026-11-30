@@ -236,5 +236,13 @@ class FrontendSmokeTests(unittest.TestCase):
         source = app_path.read_text(encoding="utf-8")
         self.assertIn('frame = frame.drop(columns=["Workforce Planning Area", "Latest Week", "Observation Weeks"], errors="ignore")', source)
 
+    def test_top_workforce_problem_chart_merges_case_variants(self):
+        root = Path(__file__).resolve().parents[1]
+        for relative in ("frontend/app.py", "frontend/demo.py"):
+            source = (root / relative).read_text(encoding="utf-8")
+            self.assertIn(".groupby(problem_labels.str.casefold())", source)
+            self.assertIn('"talent shortage": "Talent shortage"', source)
+            self.assertIn('display_labels.get(label, label.title())', source)
+
 if __name__ == "__main__":
     unittest.main()
