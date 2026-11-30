@@ -10,6 +10,20 @@ class ExtractionTests(unittest.TestCase):
         )
         self.assertIn('"publication_date": "2026-11-24"', prompt)
 
+    def test_publication_date_output_format_is_explicit_and_normalized(self):
+        prompt = build_extraction_prompt("Text dated 24 November 2026.", {"industry": "Manufacturing"})
+        self.assertIn("return DD-MM-YYYY", prompt)
+        metadata = {"title": "Report", "url": "https://example.org/report", "industry": "Manufacturing"}
+        source_text = "Manufacturing employers report skills shortages in industrial plants."
+        for supplied, expected in (("24-11-2026", "2026-11-24"), ("24112026", "2026-11-24"), ("2026-11-24", "2026-11-24")):
+            response = json.dumps({"findings": [{
+                "problem_type": "Skill shortage", "description": "Manufacturing employers report skills shortages.",
+                "supporting_quote": "Manufacturing employers report skills shortages in industrial plants.",
+                "publication_date": supplied
+            }]})
+            rows = parse_extraction_response(response, metadata, source_text=source_text)
+            self.assertEqual(rows[0]["publication_date"], expected)
+
     def test_supporting_quote_case_mismatch_is_rejected(self):
         metadata={"title":"Manufacturing report","url":"https://example.org/report","industry":"Manufacturing"}
         source_text="Manufacturing employers report skills shortages in industrial plants."
