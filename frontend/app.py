@@ -4,7 +4,6 @@ import sys
 from pathlib import Path
 from datetime import date, timedelta
 
-import altair as alt
 import gspread
 import pandas as pd
 import requests
