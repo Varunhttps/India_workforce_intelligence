@@ -48,7 +48,7 @@ source_count = df["Source URL"].loc[df["Source URL"].astype(str).str.strip() != 
 recurring_count = int((df["Weeks Seen"].fillna(0).astype(int) >= 2).sum())
 country_count = df.loc[df["Country"] != "Not specified", "Country"].nunique()
 latest_recorded = _parse_date_series(df["Last Seen"]).max()
-latest_recorded_label = latest_recorded.strftime("%d%m%Y") if pd.notna(latest_recorded) else "Unknown"
+latest_recorded_label = latest_recorded.strftime("%d-%m-%Y") if pd.notna(latest_recorded) else "Unknown"
 k1, k2, k3, k4, k5, k6 = st.columns(6)
 k1.metric("Research findings", len(df))
 k2.metric("Industries", df["Industry"].nunique())
