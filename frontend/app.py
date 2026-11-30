@@ -212,7 +212,7 @@ else:
                 st.info("No records in this category for the current weekly period, or the sheet has not yet been refreshed with weekly metadata.")
             else:
                 columns = [c for c in [
-                    "Industry", "Identified Problem", "Problem Description", "Country",
+                    "Industry", "Sub-industry", "Identified Problem", "Problem Description", "Country",
                     "Region", "First Seen", "Latest Week", "Source URL"
                 ] if c in frame.columns]
                 st.dataframe(frame[columns], use_container_width=True, hide_index=True)
