@@ -41,6 +41,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertNotIn("Source Credibility Assessment", row)
         self.assertNotIn("Relevance Status", row)
         self.assertTrue(row["Source ID"].startswith("SRC-"))
+        self.assertTrue(row["Related Research IDs"])
         self.assertTrue(row["Related Research IDs"].startswith("RES-"))
         research = payloads["Market Research"]
         self.assertEqual(research[1][1], row["Source ID"])
@@ -84,12 +85,12 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         source_row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
         self.assertEqual(source_row["Sub-industry"], "Electronics")
         self.assertEqual(source_row["Related Research IDs"].startswith("RES-"), True)
-        self.assertEqual(source_row["Publication Date"], "20112026")
-        self.assertEqual(source_row["Access Date"], "28112026")
+        self.assertEqual(source_row["Publication Date"], "20-11-2026")
+        self.assertEqual(source_row["Access Date"], "28-11-2026")
         research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
-        self.assertEqual(research_row["Research Date"], "28112026")
-        self.assertEqual(research_row["First Seen"], "28112026")
-        self.assertEqual(research_row["Latest Week"], "23112026")
+        self.assertEqual(research_row["Research Date"], "28-11-2026")
+        self.assertEqual(research_row["First Seen"], "28-11-2026")
+        self.assertEqual(research_row["Latest Week"], "23-11-2026")
 
     def test_market_research_exports_exact_observation_weeks_for_dashboard(self):
         history = [{
@@ -176,7 +177,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         insights = payloads["Market Insights & Trends"]
         alpha = next(dict(zip(insights[0], row)) for row in insights[1:] if row[2] == "Alpha Logistics")
         self.assertGreaterEqual(alpha["Distinct Problem Count"], 1)
-        self.assertEqual(alpha["Latest Evidence Date"], "23112026")
+        self.assertEqual(alpha["Latest Evidence Date"], "23-11-2026")
 
     def test_historical_findings_are_retained_in_cumulative_payload(self):
         history = [{
@@ -199,7 +200,43 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertNotIn("Occurrences", history_row)
         self.assertEqual(len(payloads["Source Register"]), 2)
 
+    def test_findings_missing_source_metadata_get_register_rows_and_ids(self):
+        findings = [{
+            "problem_type": "Skills gap", "description": "Missing skills",
+            "industry": "Manufacturing", "source_name": "Fallback article",
+            "source_url": "https://example.com/fallback", "source_platform": "Web",
+        }]
+        payloads = build_sheet_payloads(findings, [])
+        source_rows = payloads["Source Register"]
+        self.assertEqual(len(source_rows), 2)
+        source_row = dict(zip(source_rows[0], source_rows[1]))
+        self.assertEqual(source_row["Source URL"], "https://example.com/fallback")
+        self.assertTrue(source_row["Related Research IDs"])
+        research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
+        self.assertTrue(research_row["Source ID"])
+        self.assertEqual(research_row["Source ID"], source_row["Source ID"])
 
+    def test_historical_source_title_uses_domain_not_generic_placeholder(self):
+        history = [{
+            "problem_type": "Worker shortage", "description": "Historical finding",
+            "industry": "Manufacturing", "source_name": "",
+            "source_url": "https://www.example.org/reports/workforce", "source_platform": "Web",
+        }]
+        payloads = build_sheet_payloads([], [], history_records=history)
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Source Title"], "Source — example.org")
+        self.assertNotIn("Previously collected", row["Source Title"])
+
+    def test_source_history_title_uses_domain_not_generic_placeholder(self):
+        source_history = [{
+            "source_url": "https://www.linkedin.com/posts/example-company-123",
+            "source_title": "", "source_platform": "LinkedIn",
+            "industry": "Manufacturing", "first_found_date": "2026-11-24",
+        }]
+        payloads = build_sheet_payloads([], [], source_history_records=source_history)
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Source Title"], "Source — linkedin.com")
+        self.assertNotIn("Previously collected", row["Source Title"])
 
 if __name__ == "__main__":
     unittest.main()

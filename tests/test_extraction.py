@@ -3,6 +3,13 @@ import unittest
 from workforce_intelligence.extraction import parse_extraction_response, build_extraction_prompt
 
 class ExtractionTests(unittest.TestCase):
+    def test_publication_date_metadata_is_included_in_extraction_prompt(self):
+        prompt = build_extraction_prompt(
+            "Source body text.",
+            {"industry": "Manufacturing", "publication_date": "2026-11-24"},
+        )
+        self.assertIn('"publication_date": "2026-11-24"', prompt)
+
     def test_supporting_quote_case_mismatch_is_rejected(self):
         metadata={"title":"Manufacturing report","url":"https://example.org/report","industry":"Manufacturing"}
         source_text="Manufacturing employers report skills shortages in industrial plants."

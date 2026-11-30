@@ -71,17 +71,19 @@ h1 {letter-spacing: -0.035em;}
 
 def _parse_date_series(series):
     parsed = pd.to_datetime(series, errors="coerce", format="%Y-%m-%d")
+    parsed = parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d-%m-%Y"))
     return parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d%m%Y"))
 
 
 def _display_dates(frame, columns):
-    """Return a presentation copy with date columns rendered as DDMMYYYY."""
+    """Return a presentation copy with date columns rendered as DD-MM-YYYY."""
     frame = frame.copy()
     for column in columns:
         if column in frame.columns:
             parsed = pd.to_datetime(frame[column], errors="coerce", format="%Y-%m-%d")
+            parsed = parsed.fillna(pd.to_datetime(frame[column], errors="coerce", format="%d-%m-%Y"))
             parsed = parsed.fillna(pd.to_datetime(frame[column], errors="coerce", format="%d%m%Y"))
-            frame[column] = parsed.dt.strftime("%d%m%Y").where(parsed.notna(), frame[column])
+            frame[column] = parsed.dt.strftime("%d-%m-%Y").where(parsed.notna(), frame[column])
     return frame
 
 
@@ -202,7 +204,7 @@ else:
     if "Research Date" in findings.columns and not findings.empty:
         parsed_dates = _parse_date_series(findings["Research Date"])
         if parsed_dates.notna().any():
-            latest_research_date = parsed_dates.max().strftime("%d%m%Y")
+            latest_research_date = parsed_dates.max().strftime("%d-%m-%Y")
     a, b, c, d, e = st.columns(5)
     a.metric("Historical findings", len(findings))
     b.metric("New this week", len(new_week))
@@ -298,7 +300,7 @@ else:
         manager_metrics[1].metric("Validate now", int((manager_frame["Priority"] == "Act / validate now").sum()))
         manager_metrics[2].metric("Investigate next", int((manager_frame["Priority"] == "Investigate next").sum()))
         st.bar_chart(top_manager.set_index("Workforce Problem")["Rank Score"], height=300)
-        st.dataframe(manager_frame[["Rank Score", "Priority", "Industry", "Workforce Problem", "Manager Action", "Source Count", "Country Count", "Latest Evidence", "Weekly Momentum"]], use_container_width=True, hide_index=True)
+        st.dataframe(manager_frame[["Rank Score", "Industry", "Workforce Problem", "Manager Action", "Source Count", "Country Count", "Latest Evidence", "Weekly Momentum"]], use_container_width=True, hide_index=True)
         for _, manager_action in manager_frame.head(10).iterrows():
             with st.expander(f"{manager_action['Priority']} · {manager_action['Industry']} · {manager_action['Workforce Problem']}"):
                 st.write("**Recommended next step:** " + str(manager_action["Recommended Next Step"]))

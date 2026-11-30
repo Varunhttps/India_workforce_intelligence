@@ -1,6 +1,9 @@
 """Bounded source collection with URL, redirect, content-type and size safeguards."""
 from __future__ import annotations
 import hashlib
+import json
+import re
+from datetime import datetime
 import ipaddress
 import socket
 import sys
@@ -163,6 +166,68 @@ class _PinnedIPAdapter(HTTPAdapter):
         super().close()
 
 
+def _extract_publication_date(html_bytes, headers=None):
+    """Extract a publication date from page metadata or explicitly labeled visible text."""
+    soup = BeautifulSoup(html_bytes.decode("utf-8", errors="replace"), "html.parser")
+    metadata_keys = {
+        "article:published_time", "og:published_time", "datepublished",
+        "pubdate", "publishdate", "publication_date", "date",
+    }
+    values = []
+    for tag in soup.find_all("meta"):
+        key = str(tag.get("property") or tag.get("name") or tag.get("itemprop") or "").strip().casefold()
+        if key in metadata_keys:
+            value = tag.get("content") or tag.get("datetime")
+            if value:
+                values.append(value.strip())
+    for tag in soup.find_all(attrs={"itemprop": "datePublished"}):
+        value = tag.get("content") or tag.get("datetime") or tag.get_text(" ", strip=True)
+        if value:
+            values.append(value.strip())
+    for tag in soup.find_all("time"):
+        value = tag.get("datetime") or tag.get_text(" ", strip=True)
+        if value:
+            values.append(value.strip())
+    for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        try:
+            payload = json.loads(script.string or script.get_text())
+        except (TypeError, json.JSONDecodeError):
+            continue
+        stack = [payload]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, dict):
+                for key, value in item.items():
+                    if str(key).casefold() in {"datepublished", "published_time"} and isinstance(value, str):
+                        values.append(value.strip())
+                    elif isinstance(value, (dict, list)):
+                        stack.append(value)
+            elif isinstance(item, list):
+                stack.extend(item)
+    visible = soup.get_text(" ", strip=True)
+    labeled = re.search(
+        r"(?:published|publication date|posted on|posted|date published)\s*[:\-]?\s*"
+        r"([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{4}-\d{2}-\d{2})",
+        visible, re.IGNORECASE,
+    )
+    if labeled:
+        values.append(labeled.group(1).strip())
+    for value in values:
+        text = str(value).strip()
+        for candidate in (text, text[:10]):
+            for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%B %d, %Y",
+                         "%b %d, %Y", "%d %B %Y", "%d %b %Y"):
+                try:
+                    return datetime.strptime(candidate, fmt).date().isoformat()
+                except ValueError:
+                    pass
+        try:
+            return datetime.fromisoformat(text.replace("Z", "+00:00")).date().isoformat()
+        except ValueError:
+            continue
+    return None
+
+
 def _extract_pdf(data):
     if fitz is None:
         raise RuntimeError("Install PyMuPDF to extract PDF documents.")
@@ -247,6 +312,7 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
             is_pdf = content_type == "application/pdf" or urlparse(final_url).path.lower().endswith(".pdf") or data[:5] == b"%PDF-"
             if not is_pdf and content_type not in {"text/html", "application/xhtml+xml", ""}:
                 raise ValueError(f"Unsupported source content type: {content_type or 'unknown'}")
+            publication_date = None if is_pdf else _extract_publication_date(data, response.headers)
             text = _extract_pdf(data) if is_pdf else _extract_html(data, final_url)
             if len(text.strip()) < 200:
                 raise ValueError("Extracted text is too short to review reliably.")
@@ -257,6 +323,7 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
             return {
                 "source_url": url, "final_url": final_url, "local_path": str(target),
                 "content_type": content_type, "bytes_downloaded": total,
+                "publication_date": publication_date,
                 "extracted_characters": len(text), "collection_status": "Collected",
             }
     finally:

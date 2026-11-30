@@ -62,8 +62,13 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
         try:
             collected = collect_document(source["url"], raw_dir, session=session)
             document_text = Path(collected["local_path"]).read_text(encoding="utf-8")
+            source_publication_date = collected.get("publication_date") or source.get("search_published_date")
+            if source_publication_date:
+                source["publication_date"] = source_publication_date
             rows = model.extract(document_text, source)
             for row in rows:
+                if not row.get("publication_date") and source_publication_date:
+                    row["publication_date"] = source_publication_date
                 row["source_url"] = source.get("url")
                 row["source_name"] = source.get("title")
                 row["source_platform"] = source.get("source_platform", "Web")
@@ -76,6 +81,8 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             regions = {row.get("region") for row in rows if row.get("region")}
             if len(dates) == 1:
                 source_row["Publication date"] = next(iter(dates))
+            elif source_publication_date:
+                source_row["Publication date"] = source_publication_date
             if len(countries) == 1:
                 source_row["Actual geographic scope"] = next(iter(countries))
             if len(regions) == 1:
