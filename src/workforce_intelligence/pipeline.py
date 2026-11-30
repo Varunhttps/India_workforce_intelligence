@@ -152,7 +152,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             "All discovered sources failed assessment; refusing to update cumulative history or publish."
         )
 
-    history_file = history_path or str(Path(output_dir) / "findings_history.jsonl"
+    history_file = history_path or str(Path(output_dir) / "findings_history.jsonl")
     history = update_history(findings, history_file)
     cumulative_history = []
     history_file_path = Path(history_file)
