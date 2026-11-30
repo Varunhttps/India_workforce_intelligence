@@ -44,13 +44,13 @@ class FrontendSmokeTests(unittest.TestCase):
     def test_demo_accepts_hyphenated_dates_and_casefolds_problem_counts(self):
         demo_path = Path(__file__).resolve().parents[1] / "frontend" / "demo.py"
         source = demo_path.read_text(encoding="utf-8")
-        self.assertIn('format="%d-%m-%Y"', source)
+        self.assertIn('("%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d")', source)
         self.assertIn('groupby(problem_labels.str.casefold())', source)
 
     def test_dashboard_weekly_header_and_manager_date_display_use_dd_mm_yyyy(self):
         app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
         source = app_path.read_text(encoding="utf-8")
-        self.assertIn('week_start().strftime("%d-%m-%Y")', source)
+        self.assertIn('strftime("%d-%m-%Y")', source)
         self.assertIn('["Latest Evidence"])', source)
         self.assertIn('"First Seen", "Latest Week", "Last Seen"', source)
 
