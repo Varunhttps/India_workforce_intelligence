@@ -238,5 +238,11 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertEqual(row["Source Title"], "Source — linkedin.com")
         self.assertNotIn("Previously collected", row["Source Title"])
 
+    def test_legacy_generic_source_title_is_cleaned_using_domain(self):
+        self.assertEqual(
+            _clean_source_title("Previously collected source", "https://www.example.com/a"),
+            "Source — example.com",
+        )
+
 if __name__ == "__main__":
     unittest.main()
