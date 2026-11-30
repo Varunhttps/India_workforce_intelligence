@@ -302,11 +302,12 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
     # the separately collected source metadata list omitted it.
     for finding in normalized:
         url = finding.get("source_url") or ""
+        prior = source_history_by_url.get(url, {})
         if url and url not in known_urls:
             sources.append({
                 "Source title": _clean_source_title(finding.get("source_name"), url),
                 "Source URL": url, "Source platform": finding.get("source_platform") or "Web",
-                "Publisher / Author": finding.get("publisher_author") or "",
+                "Publisher / Author": finding.get("publisher_author") or prior.get("publisher_author") or prior.get("Publisher / Author") or "",
                 "Industry searched": finding.get("industry"), "Publication date": finding.get("publication_date") or "",
                 "Access Date": today,
             })
@@ -328,11 +329,12 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
                 })
     for old in history_records:
         url = old.get("source_url")
+        prior = source_history_by_url.get(url, {})
         if url and url not in known_urls:
             sources.append({
                 "Source title": _clean_source_title(old.get("source_name"), url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
-                "Publisher / Author": old.get("publisher_author") or old.get("Publisher / Author") or "",
+                "Publisher / Author": old.get("publisher_author") or prior.get("publisher_author") or prior.get("Publisher / Author") or "",
                 "Industry searched": old.get("industry"), "Publication date": "",
                 "Relevance status": "Historical finding",
             })
@@ -343,6 +345,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
             sources.append({
                 "Source title": _clean_source_title(old.get("source_title") or old.get("Source title"), url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
+                "Publisher / Author": old.get("publisher_author") or old.get("Publisher / Author") or "",
                 "Industry searched": old.get("industry"), "Publication date": old.get("publication_date") or "",
                 "Access Date": old.get("first_found_date") or "",
             })
