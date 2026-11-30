@@ -176,7 +176,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('LOAD_SHEET_NAMES = [*SHEET_NAMES, "Weekly Trends"]', source)
 
     def test_dashboard_prioritizes_industry_and_skills_sections_after_chart_cleanup(self):
-        app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py
+        app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
         source = app_path.read_text(encoding="utf-8")
         self.assertIn('st.subheader("Top 5 Industries Facing Workforce Planning Challenges")', source)
         self.assertIn("st.bar_chart(industry_counts, height=300)", source)
@@ -186,6 +186,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertNotIn('st.subheader("Global Workforce Signals")', source)
         self.assertNotIn("summarize_country_coverage", source)
         self.assertNotIn("Ranked horizontal bar chart", source)
+        self.assertNotIn("import altair as alt", source)
         self.assertNotIn("mark_bar(size=22, cornerRadiusEnd=4)", source)
         self.assertNotIn('mark_text(align="left", dx=6, fontWeight="bold")', source)
         self.assertIn('"Signal Pattern"', source)
