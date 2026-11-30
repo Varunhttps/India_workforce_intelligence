@@ -1,0 +1,29 @@
+import unittest
+from unittest.mock import patch
+from workforce_intelligence.pipeline import _backfill_legacy_source_titles
+
+
+class LegacySourceTitleBackfillTests(unittest.TestCase):
+    def test_recovers_real_titles_only_for_bounded_generic_web_sources(self):
+        records = [
+            {"source_url": "https://example.org/article/1", "source_title": "Previously collected source", "source_platform": "Web"},
+            {"source_url": "https://example.org/article/2", "source_title": "", "source_platform": "Web"},
+            {"source_url": "https://linkedin.com/posts/old-post", "source_title": "", "source_platform": "LinkedIn"},
+            {"source_url": "https://example.org/article/3", "source_title": "Known title", "source_platform": "Web"},
+        ]
+        calls = []
+        def fake_collect(url, raw_dir):
+            calls.append(url)
+            return {"page_title": "Recovered article title", "local_path": "/tmp/fake.txt"}
+        with patch("workforce_intelligence.pipeline.collect_document", side_effect=fake_collect):
+            result, changed = _backfill_legacy_source_titles(records, "/tmp/gwi-test", max_attempts=1)
+        self.assertTrue(changed)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(result[0]["source_title"], "Recovered article title")
+        self.assertEqual(result[1]["source_title"], "")
+        self.assertEqual(result[2]["source_title"], "")
+        self.assertEqual(result[3]["source_title"], "Known title")
+
+
+if __name__ == "__main__":
+    unittest.main()
