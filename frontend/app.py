@@ -71,6 +71,7 @@ h1 {letter-spacing: -0.035em;}
 
 def _parse_date_series(series):
     parsed = pd.to_datetime(series, errors="coerce", format="%Y-%m-%d")
+    parsed = parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d-%m-%Y"))
     return parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d%m%Y"))
 
 
