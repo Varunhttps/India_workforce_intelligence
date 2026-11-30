@@ -358,7 +358,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
             source_id_by_name[title.strip().casefold()] = source_id
         source_rows.append([
             source_id, _cell(source.get("Source title")), _cell(url),
-            _cell(source.get("Source platform") or "Website"), "",
+            _cell(source.get("Source platform") or "Website"), _cell(source.get("Publisher / Author")),
             _cell(source.get("Industry searched")), ", ".join(sorted(subindustries_by_url.get(url, set()), key=str.casefold)),
             _format_ddmmyyyy(source.get("Publication date")),
             _format_ddmmyyyy(source.get("Access Date") or source_dates.get(url) or today), "",
