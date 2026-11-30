@@ -88,13 +88,12 @@ jobs:
           echo "sources_sha=$(sha256sum data/source_history.jsonl | awk '{print $1}')" >> "$GITHUB_OUTPUT"
       - name: Run research and generate history
         env:
-          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           RESEARCH_MODE: ${{ inputs.mode }}
           SOURCE_LIMIT: ${{ inputs.max_sources_per_industry }}
           COUNTRY_SEARCHED: ${{ inputs.country_searched }}
         run: |
-          for SECRET_NAME in TAVILY_API_KEY GEMINI_API_KEY; do
+          for SECRET_NAME in GEMINI_API_KEY; do
             if [ -z "${!SECRET_NAME}" ]; then
               echo "Repository secret $SECRET_NAME must be configured." >&2
               exit 1
