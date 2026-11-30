@@ -32,6 +32,43 @@ def _source_credibility_assessment(source_class, platform):
         return "Moderate — industry association or trade body"
     return "Unclassified — publisher type not recognised by current rules"
 
+def _safe_error_summary(exc):
+    """Report only safe status/classification metadata, never provider messages."""
+    response = getattr(exc, "response", None)
+    code = getattr(exc, "status_code", None) or getattr(response, "status_code", None)
+    if not (isinstance(code, int) or (isinstance(code, str) and code.isdigit())):
+        code = getattr(exc, "code", None)
+    code = int(code) if isinstance(code, (int, str)) and str(code).isdigit() else None
+    status = str(getattr(exc, "status", "") or "").upper()
+    allowed_statuses = {
+        "INVALID_ARGUMENT", "UNAUTHENTICATED", "PERMISSION_DENIED",
+        "RESOURCE_EXHAUSTED", "UNAVAILABLE", "INTERNAL",
+        "DEADLINE_EXCEEDED", "NOT_FOUND", "FAILED_PRECONDITION",
+    }
+    if code == 401 or code == 403 or status in {"UNAUTHENTICATED", "PERMISSION_DENIED"}:
+        category = "authentication_or_permission"
+    elif code == 429 or status == "RESOURCE_EXHAUSTED":
+        category = "rate_limited"
+    elif code == 400 or status == "INVALID_ARGUMENT":
+        category = "invalid_request"
+    elif code == 404 or status == "NOT_FOUND":
+        category = "not_found"
+    elif code is not None and code >= 500 or status in {"UNAVAILABLE", "INTERNAL"}:
+        category = "upstream_service"
+    elif "timeout" in type(exc).__name__.casefold() or status == "DEADLINE_EXCEEDED":
+        category = "timeout"
+    elif "connection" in type(exc).__name__.casefold():
+        category = "network_error"
+    elif isinstance(exc, ValueError) or "json" in type(exc).__name__.casefold():
+        category = "invalid_response"
+    elif status in allowed_statuses:
+        category = status.casefold()
+    else:
+        category = "unclassified"
+    details = f"HTTP {code}; {category}" if code is not None else category
+    return f"{type(exc).__name__} ({details})"
+
+
 
 def run_research(mode="manufacturing", country_searched=None, max_sources_per_industry=5,
                  output_dir="research_output", tavily_api_key=None, gemini_api_key=None,
@@ -95,7 +132,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
                 host = "unknown"
             logger.warning(
                 "Source assessment failed for source %d (%s): %s",
-                source_index + 1, host, type(exc).__name__,
+                source_index + 1, host, _safe_error_summary(exc),
             )
         source_rows.append(source_row)
 
@@ -105,7 +142,17 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
         "unable_to_assess": sum(row["Relevance status"].startswith("Unable to assess —") for row in source_rows),
     }
 
-    history_file = history_path or str(Path(output_dir) / "findings_history.jsonl")
+    if sources and source_assessment_counts["unable_to_assess"] == len(sources):
+        logger.error(
+            "Research aborted: all %d discovered sources failed assessment; "
+            "cumulative history and publishing are unchanged.",
+            len(sources),
+        )
+        raise RuntimeError(
+            "All discovered sources failed assessment; refusing to update cumulative history or publish."
+        )
+
+    history_file = history_path or str(Path(output_dir) / "findings_history.jsonl"
     history = update_history(findings, history_file)
     cumulative_history = []
     history_file_path = Path(history_file)
