@@ -4,7 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from datetime import date
+from datetime import date, datetime
+import re
 from typing import Any
 from urllib.parse import urlparse
 
@@ -45,26 +46,41 @@ SHEET_HEADERS = {
 
 
 def _format_ddmmyyyy(value: Any) -> Any:
-    """Format ISO date strings as DD-MM-YYYY for published spreadsheet cells."""
+    """Normalize common date inputs to DD-MM-YYYY without guessing invalid dates."""
     if value is None or str(value).strip() == "":
         return ""
     text = str(value).strip()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(text[:10] if fmt == "%Y-%m-%d" else text, fmt).strftime("%d-%m-%Y")
+        except (TypeError, ValueError):
+            pass
     try:
-        return date.fromisoformat(text[:10]).strftime("%d-%m-%Y")
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).strftime("%d-%m-%Y")
     except (TypeError, ValueError):
         return value
 
 
 
 def _fallback_source_title(url: str) -> str:
-    """Use a readable domain-based title instead of a generic historical placeholder."""
+    """Create a readable title from URL path when original title is unavailable."""
     try:
-        host = (urlparse(str(url)).hostname or "").lower()
-        if host:
-            return f"Source — {host.removeprefix('www.')}"
+        parsed = urlparse(str(url))
+        path = parsed.path.strip("/")
+        if path:
+            slug = path.split("/")[-1]
+            slug = re.sub(r"\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
+            slug = re.sub(r"[-_]+", " ", slug)
+            slug = re.sub(r"\b\d{5,}\b", "", slug)
+            slug = re.sub(r"\s+", " ", slug).strip()
+            if slug and slug.casefold() not in {"post", "posts", "pulse", "article"}:
+                return slug[:1].upper() + slug[1:]
+        host = (parsed.hostname or "").lower().removeprefix("www.")
+        if host == "linkedin.com":
+            return "LinkedIn post"
+        return f"Article from {host}" if host else "Source title unavailable"
     except ValueError:
-        pass
-    return "Source — title unavailable"
+        return "Source title unavailable"
 
 
 def _clean_source_title(title: Any, url: str) -> str:
@@ -375,7 +391,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
             _cell(row.get("country")), _cell(row.get("region")), _cell(row.get("source_url")),
             _format_ddmmyyyy(meta.get("first_seen")),
             _format_ddmmyyyy(meta.get("last_seen_week") or week_start(meta.get("last_seen") or today)),
-            _observation_weeks(meta),
+            ", ".join(_format_ddmmyyyy(w) for w in _observation_weeks(meta).split(", ") if w),
         ])
         problem = " ".join(str(row.get("problem_type") or "Unclassified").casefold().split())
         display_problem = row.get("problem_type") or "Unclassified"
