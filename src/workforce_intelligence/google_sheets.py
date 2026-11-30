@@ -67,6 +67,14 @@ def _fallback_source_title(url: str) -> str:
     return "Source — title unavailable"
 
 
+def _clean_source_title(title: Any, url: str) -> str:
+    """Replace legacy generic titles in persisted rows with URL-based labels."""
+    value = str(title or "").strip()
+    if value.casefold() in {"previously collected source", "source"} or not value:
+        return _fallback_source_title(url)
+    return value
+
+
 def _stable_id(prefix: str, value: str) -> str:
     digest = hashlib.sha1(value.encode("utf-8")).hexdigest()[:10].upper()
     return f"{prefix}-{digest}"
@@ -269,7 +277,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         url = finding.get("source_url") or ""
         if url and url not in known_urls:
             sources.append({
-                "Source title": finding.get("source_name") or url,
+                "Source title": _clean_source_title(finding.get("source_name"), url),
                 "Source URL": url, "Source platform": finding.get("source_platform") or "Web",
                 "Industry searched": finding.get("industry"), "Publication date": finding.get("publication_date") or "",
                 "Access Date": today,
@@ -294,7 +302,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         url = old.get("source_url")
         if url and url not in known_urls:
             sources.append({
-                "Source title": old.get("source_name") or _fallback_source_title(url),
+                "Source title": _clean_source_title(old.get("source_name"), url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
                 "Industry searched": old.get("industry"), "Publication date": "",
                 "Relevance status": "Historical finding",
@@ -304,7 +312,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         url = old.get("source_url") or old.get("Source URL")
         if url and url not in known_urls:
             sources.append({
-                "Source title": old.get("source_title") or old.get("Source title") or _fallback_source_title(url),
+                "Source title": _clean_source_title(old.get("source_title") or old.get("Source title"), url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
                 "Industry searched": old.get("industry"), "Publication date": old.get("publication_date") or "",
                 "Access Date": old.get("first_found_date") or "",
@@ -325,7 +333,8 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
     source_rows = []
     for source in sources:
         url = source.get("Source URL") or ""
-        title = str(source.get("Source title") or "")
+        title = _clean_source_title(source.get("Source title"), url)
+        source["Source title"] = title
         source_id = _stable_id("SRC", url or title or "source-not-provided")
         if url:
             source_id_by_url[url] = source_id
@@ -353,7 +362,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         rid = _stable_id("RES", _identity(row) + "|" + str(row.get("source_url") or ""))
         finding_ids.setdefault(row.get("source_url"), []).append(rid)
         source_url = row.get("source_url") or ""
-        fallback_title = row.get("source_name") or (
+        fallback_title = _clean_source_title(row.get("source_name"), source_url) if source_url else (
             "Source not provided — " + str(row.get("industry") or "Unclassified")
             + " — " + str(row.get("problem_type") or "Unclassified")
         )
