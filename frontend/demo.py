@@ -128,6 +128,6 @@ else:
     st.info("Manager action suggestions need more populated data.")
 
 st.subheader("Raw research snapshot")
-display_cols = ["Industry", "Identified Problem", "Problem Description", "Country", "Source Name", "Source Platform", "Weeks Seen", "Source URL"]
+display_cols = ["Industry", "Sub-industry", "Identified Problem", "Problem Description", "Country", "Source Name", "Source Platform", "Weeks Seen", "Source URL"]
 display_frame = _display_dates(df[display_cols], ["First Seen", "Last Seen"])
 st.dataframe(display_frame, use_container_width=True, hide_index=True)
