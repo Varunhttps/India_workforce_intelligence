@@ -216,5 +216,27 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertTrue(research_row["Source ID"])
         self.assertEqual(research_row["Source ID"], source_row["Source ID"])
 
+    def test_historical_source_title_uses_domain_not_generic_placeholder(self):
+        history = [{
+            "problem_type": "Worker shortage", "description": "Historical finding",
+            "industry": "Manufacturing", "source_name": "",
+            "source_url": "https://www.example.org/reports/workforce", "source_platform": "Web",
+        }]
+        payloads = build_sheet_payloads([], [], history_records=history)
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Source Title"], "Source — example.org")
+        self.assertNotIn("Previously collected", row["Source Title"])
+
+    def test_source_history_title_uses_domain_not_generic_placeholder(self):
+        source_history = [{
+            "source_url": "https://www.linkedin.com/posts/example-company-123",
+            "source_title": "", "source_platform": "LinkedIn",
+            "industry": "Manufacturing", "first_found_date": "2026-11-24",
+        }]
+        payloads = build_sheet_payloads([], [], source_history_records=source_history)
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Source Title"], "Source — linkedin.com")
+        self.assertNotIn("Previously collected", row["Source Title"])
+
 if __name__ == "__main__":
     unittest.main()
