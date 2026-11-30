@@ -341,7 +341,11 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         rid = _stable_id("RES", _identity(row) + "|" + str(row.get("source_url") or ""))
         finding_ids.setdefault(row.get("source_url"), []).append(rid)
         source_url = row.get("source_url") or ""
-        sid = source_id_by_url.get(source_url) or source_id_by_name.get(str(row.get("source_name") or "").strip().casefold()) or _stable_id("SRC", "MISSING|" + _identity(row))
+        fallback_title = row.get("source_name") or (
+            "Source not provided — " + str(row.get("industry") or "Unclassified")
+            + " — " + str(row.get("problem_type") or "Unclassified")
+        )
+        sid = source_id_by_url.get(source_url) or source_id_by_name.get(str(fallback_title).strip().casefold()) or _stable_id("SRC", str(fallback_title))
         research_ids_by_source_id.setdefault(sid, []).append(rid)
         research_rows.append([
             rid, sid, _cell(row.get("industry")), _cell(row.get("sub_industry")),
