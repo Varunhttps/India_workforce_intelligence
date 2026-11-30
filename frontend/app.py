@@ -44,29 +44,7 @@ def _require_auth():
         st.caption("Missing authentication settings: " + ", ".join(missing_auth))
         st.stop()
     if not st.user.is_logged_in:
-        def render_labeled_horizontal_bars(data, category, value, axis_title, height=300):
-    chart_data = data.copy().sort_values(value, ascending=False)
-    chart_data["Label"] = chart_data[value].astype(int).astype(str)
-    sort_order = alt.EncodingSortField(field=value, order="descending")
-    max_value = max(1, int(chart_data[value].max()))
-    scale = alt.Scale(domain=[0, max_value * 1.25])
-    bars = alt.Chart(chart_data).mark_bar().encode(
-        x=alt.X(f"{value}:Q", title=axis_title, scale=scale),
-        y=alt.Y(f"{category}:N", sort=sort_order, title=None),
-        tooltip=[f"{category}:N", f"{value}:Q"],
-    )
-    labels = alt.Chart(chart_data).mark_text(align="left", dx=5).encode(
-        x=alt.X(f"{value}:Q", scale=scale),
-        y=alt.Y(f"{category}:N", sort=sort_order),
-        text="Label:N",
-    )
-    st.altair_chart(
-        (bars + labels).properties(height=max(height, 34 * len(chart_data))),
-        use_container_width=True,
-    )
-
-
-st.title("🌍 Global Workforce Intelligence")
+        st.title("🌍 Global Workforce Intelligence")
         st.write("Private workforce intelligence portal. Sign in with an invited account to continue.")
         st.button("Sign in with Google", on_click=st.login, type="primary")
         st.stop()
@@ -149,6 +127,28 @@ def trigger_research(mode, country, limit):
 def week_start(today=None):
     today = today or date.today()
     return today - timedelta(days=today.weekday())
+
+
+def render_labeled_horizontal_bars(data, category, value, axis_title, height=300):
+    chart_data = data.copy().sort_values(value, ascending=False)
+    chart_data["Label"] = chart_data[value].astype(int).astype(str)
+    sort_order = alt.EncodingSortField(field=value, order="descending")
+    max_value = max(1, int(chart_data[value].max()))
+    scale = alt.Scale(domain=[0, max_value * 1.25])
+    bars = alt.Chart(chart_data).mark_bar().encode(
+        x=alt.X(f"{value}:Q", title=axis_title, scale=scale),
+        y=alt.Y(f"{category}:N", sort=sort_order, title=None),
+        tooltip=[f"{category}:N", f"{value}:Q"],
+    )
+    labels = alt.Chart(chart_data).mark_text(align="left", dx=5).encode(
+        x=alt.X(f"{value}:Q", scale=scale),
+        y=alt.Y(f"{category}:N", sort=sort_order),
+        text="Label:N",
+    )
+    st.altair_chart(
+        (bars + labels).properties(height=max(height, 34 * len(chart_data))),
+        use_container_width=True,
+    )
 
 
 st.title("🌍 Global Workforce Intelligence")
