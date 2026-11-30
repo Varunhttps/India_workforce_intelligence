@@ -105,7 +105,7 @@ def _clean_source_register_titles(frame):
             slug = path.split("/")[-1] if path else ""
             slug = re.sub(r"\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
             slug = re.sub(r"[-_]+", " ", slug)
-            slug = re.sub(r"\b\d{5,}\b", "", slug)
+            slug = re.sub(r"\b\d{3,}\b", "", slug)
             slug = re.sub(r"\s+", " ", slug).strip()
             if slug and slug.casefold() not in {"post", "posts", "pulse", "article"}:
                 return slug[:1].upper() + slug[1:]
