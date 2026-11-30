@@ -539,5 +539,5 @@ def publish_to_google_sheets(findings, sources, spreadsheet_id=None, service_acc
             worksheet.hide()
         if title == "Product Feature Opportunities":
             # Hide Priority from the visible sheet while retaining it for internal logic.
-            worksheet.hide_columns(8, 9)
+            worksheet.hide_columns(7, 8)
     return spreadsheet.url
