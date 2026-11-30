@@ -10,6 +10,7 @@ import pandas as pd
 import requests
 import streamlit as st
 from urllib.parse import urlparse
+import re
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -72,8 +73,9 @@ h1 {letter-spacing: -0.035em;}
 
 def _parse_date_series(series):
     parsed = pd.to_datetime(series, errors="coerce", format="%Y-%m-%d")
-    parsed = parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d-%m-%Y"))
-    return parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d%m%Y"))
+    for fmt in ("%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d"):
+        parsed = parsed.fillna(pd.to_datetime(series, errors="coerce", format=fmt))
+    return parsed
 
 
 def _display_dates(frame, columns):
@@ -89,7 +91,7 @@ def _display_dates(frame, columns):
 
 
 def _clean_source_register_titles(frame):
-    """Clean generic legacy source titles in the live dashboard view."""
+    """Replace generic titles with readable page-slug labels, never the URL itself."""
     frame = frame.copy()
     title_col = next((c for c in frame.columns if str(c).strip().casefold() == "source title"), None)
     url_col = next((c for c in frame.columns if str(c).strip().casefold() == "source url"), None)
@@ -99,9 +101,15 @@ def _clean_source_register_titles(frame):
             title = str(row.get(title_col) or "").strip()
             if title.casefold() not in generic:
                 return title
-            url = str(row.get(url_col) or "")
-            host = (urlparse(url).hostname or "").lower().removeprefix("www.")
-            return f"Source — {host}" if host else "Source — title unavailable"
+            path = (urlparse(str(row.get(url_col) or "")).path or "").strip("/")
+            slug = path.split("/")[-1] if path else ""
+            slug = re.sub(r"\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
+            slug = re.sub(r"[-_]+", " ", slug)
+            slug = re.sub(r"\b\d{5,}\b", "", slug)
+            slug = re.sub(r"\s+", " ", slug).strip()
+            if slug and slug.casefold() not in {"post", "posts", "pulse", "article"}:
+                return slug[:1].upper() + slug[1:]
+            return "LinkedIn post" if "linkedin.com" in str(row.get(url_col) or "") else "Source title unavailable"
         frame[title_col] = frame.apply(clean, axis=1)
     return frame
 
@@ -247,7 +255,7 @@ else:
             st.subheader("Top 5 Industries Facing Workforce Planning Challenges")
             st.bar_chart(industry_counts, height=300)
 
-    st.subheader(f"Weekly research changes · Week of {week_start().isoformat()}")
+    st.subheader(f"Weekly research changes · Week of {week_start().strftime('%d-%m-%Y')}")
     st.caption("Weekly status is based on first-seen and last-seen week metadata. Older findings are retained; not seeing them in the latest research does not mean the problem has been resolved.")
     weekly_tabs = st.tabs(["New this week", "Recurring this week", "Last seen before this week"])
     weekly_frames = [new_week, recurring_week, not_observed]
@@ -260,7 +268,8 @@ else:
                     "Industry", "Sub-industry", "Identified Problem", "Problem Description", "Country",
                     "Region", "Source URL"
                 ] if c in frame.columns]
-                st.dataframe(frame[columns], use_container_width=True, hide_index=True)
+                weekly_display = _display_dates(frame[columns], ["First Seen", "Latest Week", "Last Seen", "Research Date", "Publication Date", "Access Date"])
+                st.dataframe(weekly_display, use_container_width=True, hide_index=True)
 
     trends = data.get("Weekly Trends", pd.DataFrame()).copy()
     if not trends.empty and "Weeks Seen" in trends.columns:
