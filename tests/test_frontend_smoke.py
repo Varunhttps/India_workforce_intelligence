@@ -231,5 +231,10 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('[data-testid="stToolbar"] {visibility: hidden; height: 0;}', source)
 
 
+    def test_opportunities_tab_hides_latest_week_and_observation_weeks(self):
+        app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
+        source = app_path.read_text(encoding="utf-8")
+        self.assertIn('frame = frame.drop(columns=["Workforce Planning Area", "Latest Week", "Observation Weeks"], errors="ignore")', source)
+
 if __name__ == "__main__":
     unittest.main()
