@@ -79,7 +79,7 @@ def _industry_relevant(item: dict, target: str, source_text: str) -> bool:
     return any(term in combined for term in aliases)
 
 def build_extraction_prompt(source_text, source_metadata):
-    metadata = {k: source_metadata.get(k) for k in ("title", "url", "industry", "country_searched", "search_published_date")}
+    metadata = {k: source_metadata.get(k) for k in ("title", "url", "industry", "country_searched", "search_published_date", "publication_date")}
     return SYSTEM_PROMPT + "\nTARGET INDUSTRY (search lead only):\n" + str(source_metadata.get("industry") or "Not specified") + "\nSOURCE METADATA (not proof of geography):\n" + json.dumps(metadata, ensure_ascii=False) + "\nSOURCE TEXT:\n" + source_text[:100000]
 
 def parse_extraction_response(response_text, source_metadata, source_text=""):
