@@ -71,27 +71,35 @@ def _safe_error_summary(exc):
 
 
 def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
-    """Recover real HTML titles for a small bounded batch of old generic source records."""
+    """Backfill missing titles or publisher/author metadata for a bounded batch."""
     generic = {"", "source", "previously collected source"}
+    ignored = generic | {"linkedin", "facebook", "instagram", "sign in", "log in", "login", "access denied"}
     updated = False
     attempted = 0
     for record in records or []:
         title = str(record.get("source_title") or record.get("Source title") or "").strip()
         url = str(record.get("source_url") or record.get("Source URL") or "").strip()
         platform = str(record.get("source_platform") or record.get("Source platform") or "").casefold()
-        if title.casefold() not in generic or not url or platform == "linkedin" or attempted >= max_attempts:
+        publisher = str(record.get("publisher_author") or record.get("Publisher / Author") or "").strip()
+        needs_title = title.casefold() in generic
+        needs_publisher = not publisher
+        if not (needs_title or needs_publisher) or not url or platform == "linkedin" or attempted >= max_attempts:
             continue
         attempted += 1
         try:
             collected = collect_document(url, raw_dir)
             page_title = str(collected.get("page_title") or "").strip()
-            ignored = generic | {"linkedin", "facebook", "instagram", "sign in", "log in", "login", "access denied"}
-            if page_title and page_title.casefold() not in ignored and len(page_title) > 5:
+            publisher_author = str(collected.get("publisher_author") or "").strip()
+            if needs_title and page_title and page_title.casefold() not in ignored and len(page_title) > 5:
                 record["source_title"] = page_title
                 record.pop("Source title", None)
                 updated = True
+            if needs_publisher and publisher_author and len(publisher_author) <= 250:
+                record["publisher_author"] = publisher_author
+                record.pop("Publisher / Author", None)
+                updated = True
         except Exception as exc:
-            logger.info("Legacy source title backfill skipped for %s (%s)", url, type(exc).__name__)
+            logger.info("Legacy source metadata backfill skipped for %s (%s)", url, type(exc).__name__)
     return records, updated
 
 
@@ -112,6 +120,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
     for source_index, source in enumerate(sources):
         source_row = {
             "Source title": source.get("title"), "Source URL": source.get("url"), "Source platform": source.get("source_platform", "Web"),
+            "Publisher / Author": None,
             "Candidate source class (domain heuristic)": source.get("source_class", "Other / unclassified"),
             "Industry searched": source.get("industry"), "Country searched": source.get("country_searched"),
             "Actual geographic scope": None, "Region": None,
@@ -124,6 +133,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
         }
         try:
             collected = collect_document(source["url"], raw_dir, session=session)
+            source_row["Publisher / Author"] = collected.get("publisher_author")
             document_text = Path(collected["local_path"]).read_text(encoding="utf-8")
             extracted_title = str(collected.get("page_title") or "").strip()
             generic_page_titles = {"previously collected source", "source", "linkedin", "facebook",

@@ -28,6 +28,7 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
                 "source_url": url,
                 "source_title": old.get("source_name") or "Previously collected source",
                 "source_platform": old.get("source_platform") or "Web",
+                "publisher_author": old.get("publisher_author"),
                 "industry": old.get("industry"),
                 "publication_date": old.get("publication_date"),
                 "first_found_date": old.get("first_seen") or today,
@@ -42,6 +43,7 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
             "source_url": url,
             "source_title": source.get("Source title") or prior.get("source_title"),
             "source_platform": source.get("Source platform") or prior.get("source_platform") or "Web",
+            "publisher_author": source.get("Publisher / Author") or prior.get("publisher_author"),
             "industry": source.get("Industry searched") or prior.get("industry"),
             "publication_date": source.get("Publication date") or prior.get("publication_date"),
             # Keep the original first-discovered date; never refresh it on later runs.

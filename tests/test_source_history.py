@@ -23,6 +23,20 @@ class SourceHistoryTests(unittest.TestCase):
             self.assertEqual(by_url["https://example.com/old"]["first_found_date"], "2026-11-23")
             self.assertEqual(by_url["https://example.com/new"]["first_found_date"], "2026-11-24")
 
+    def test_publisher_author_is_persisted_and_preserved_when_missing_on_later_runs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            source = {
+                "Source title": "Article title", "Source URL": "https://example.com/article",
+                "Source platform": "Web", "Industry searched": "Manufacturing",
+                "Publisher / Author": "Jane Doe",
+            }
+            records = update_source_history([source], path, observed_at="2026-11-30")
+            self.assertEqual(records[0]["publisher_author"], "Jane Doe")
+            later = {**source, "Publisher / Author": ""}
+            records = update_source_history([later], path, observed_at="2026-12-01")
+            self.assertEqual(records[0]["publisher_author"], "Jane Doe")
+
     def test_migrated_sheet_dates_are_saved_permanently(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sources.jsonl"

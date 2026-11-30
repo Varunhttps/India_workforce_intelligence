@@ -1,5 +1,5 @@
 import unittest
-from workforce_intelligence.collector import _extract_publication_date, _extract_page_title
+from workforce_intelligence.collector import _extract_publication_date, _extract_page_title, _extract_publisher_author
 
 
 class PublicationDateExtractionTests(unittest.TestCase):
@@ -8,6 +8,18 @@ class PublicationDateExtractionTests(unittest.TestCase):
         fallback_html = b'<html><head><title>Actual HTML page title</title></head></html>'
         self.assertEqual(_extract_page_title(og_html), "Actual workforce report title")
         self.assertEqual(_extract_page_title(fallback_html), "Actual HTML page title")
+
+    def test_extracts_author_publisher_and_site_name_fallbacks(self):
+        meta_author = b'<meta name="author" content="Jane Doe"><meta property="og:site_name" content="Example Media">'
+        json_author = b'<script type="application/ld+json">{"@type":"NewsArticle","author":{"@type":"Person","name":"Jane Doe"},"publisher":{"name":"Example Media"}}</script>'
+        json_publisher = b'<script type="application/ld+json">{"publisher":{"@type":"Organization","name":"Example Media"}}</script>'
+        site_name = b'<meta property="og:site_name" content="Example Site">'
+        url_author = b'<meta name="author" content="https://example.com/profile"><meta property="og:site_name" content="Example Site">'
+        self.assertEqual(_extract_publisher_author(meta_author), "Jane Doe")
+        self.assertEqual(_extract_publisher_author(json_author), "Jane Doe")
+        self.assertEqual(_extract_publisher_author(json_publisher), "Example Media")
+        self.assertEqual(_extract_publisher_author(site_name), "Example Site")
+        self.assertEqual(_extract_publisher_author(url_author), "Example Site")
 
     def test_extracts_article_meta_published_date(self):
         html = b'<html><head><meta property="article:published_time" content="2026-11-24T08:30:00Z"></head><body>Article</body></html>'
