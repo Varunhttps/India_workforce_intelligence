@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 from openpyxl import load_workbook
-from workforce_intelligence.pipeline import run_research
+from workforce_intelligence.pipeline import run_research, _safe_error_summary
 
 class FakeExtractor:
     def extract(self, text, source):
@@ -46,6 +46,47 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("recurring_findings", kwargs)
             self.assertIn("opportunity_changes", result)
             self.assertTrue(result["opportunity_changes"])
+
+    def test_safe_error_summary_includes_status_without_raw_message(self):
+        class APIError(RuntimeError):
+            code = 403
+            status = "PERMISSION_DENIED"
+        error = APIError("private token or prompt content")
+        summary = _safe_error_summary(error)
+        self.assertEqual(summary, "APIError (HTTP 403; authentication_or_permission)")
+        self.assertNotIn("private token", summary)
+
+    @patch("workforce_intelligence.pipeline.collect_document")
+    @patch("workforce_intelligence.pipeline.discover_sources")
+    def test_all_sources_failed_assessment_aborts_before_history_update(self, discover, collect):
+        class FailingExtractor:
+            def extract(self, text, source):
+                error = RuntimeError("sensitive provider response must not be logged")
+                error.code = 403
+                error.status = "PERMISSION_DENIED"
+                raise error
+
+        with tempfile.TemporaryDirectory() as tmp:
+            document = Path(tmp) / "source.txt"
+            document.write_text("Source text for a test report.", encoding="utf-8")
+            discover.return_value = [
+                {"title": "Report one", "url": "https://one.example/report", "industry": "Manufacturing"},
+                {"title": "Report two", "url": "https://two.example/report", "industry": "Manufacturing"},
+            ]
+            collect.return_value = {"local_path": str(document)}
+            history = Path(tmp) / "history.jsonl"
+            sources = Path(tmp) / "sources.jsonl"
+            with self.assertLogs("workforce_intelligence.pipeline", level="WARNING") as logs:
+                with self.assertRaisesRegex(RuntimeError, "refusing to update cumulative history"):
+                    run_research(
+                        output_dir=tmp, extractor=FailingExtractor(),
+                        history_path=str(history), source_history_path=str(sources),
+                    )
+            self.assertIn("HTTP 403", logs.output[0])
+            self.assertIn("authentication_or_permission", logs.output[0])
+            self.assertNotIn("sensitive provider response", logs.output[0])
+            self.assertFalse(history.exists())
+            self.assertFalse(sources.exists())
 
     @patch("workforce_intelligence.pipeline.discover_sources", return_value=[])
     def test_empty_discovery_does_not_require_gemini_key(self, discover):
