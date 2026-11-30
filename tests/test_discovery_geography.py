@@ -1,5 +1,7 @@
 import unittest
 import requests
+import io
+from contextlib import redirect_stdout
 
 from workforce_intelligence.discovery import (
     discover_sources, make_query, _valid_candidate_url,
@@ -117,7 +119,8 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
     def test_gdelt_429_retries_once_then_circuits_and_falls_back(self):
         clock = FakeClock()
         session = FakeSession(gdelt_status=429, clock=clock.monotonic)
-        with self.assertLogs() as logs:
+        output = io.StringIO()
+        with redirect_stdout(output):
             results = discover_sources(
                 ["Manufacturing", "Healthcare"], max_results=1, session=session,
                 gdelt_request_interval=0, gdelt_backoff=15,
@@ -129,7 +132,7 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
         self.assertEqual(len(rss_calls), 2)  # RSS fallback for both industries
         self.assertEqual(clock.sleeps, [15])
         self.assertTrue(results)
-        self.assertTrue(any("HTTP 429" in line for line in logs.output))
+        self.assertIn("HTTP 429", output.getvalue())
 
     def test_gdelt_requests_are_paced(self):
         clock = FakeClock()
