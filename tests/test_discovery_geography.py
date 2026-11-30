@@ -3,12 +3,12 @@ from workforce_intelligence.discovery import discover_sources, make_query, _vali
 
 
 class FakeResponse:
-    def __init__(self, url, kind):
+    def __init__(self, url, kind, index):
         self.url = url
         self.kind = kind
         self.status_code = 200
         self.content = b"""<?xml version="1.0"?><rss><channel><item>
-        <title>Workforce report</title><link>https://publisher.example/report</link>
+        <title>Workforce report</title><link>https://publisher.example/report{index}</link>
         <pubDate>Mon, 01 Oct 2026 00:00:00 GMT</pubDate>
         <source url="https://publisher.example">Publisher</source></item></channel></rss>"""
 
