@@ -266,5 +266,21 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
             "A",
         )
 
+    def test_source_register_populates_publisher_author_from_history(self):
+        sources = [{
+            "Source title": "Known article", "Source URL": "https://example.com/article",
+            "Source platform": "Web", "Industry searched": "Manufacturing",
+            "Publisher / Author": "",
+        }]
+        history = [{
+            "source_url": "https://example.com/article", "source_title": "Known article",
+            "source_platform": "Web", "industry": "Manufacturing",
+            "publisher_author": "Example Publisher", "first_found_date": "2026-11-30",
+        }]
+        payloads = build_sheet_payloads([], sources, research_date="2026-11-30",
+                                        source_history_records=history)
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Publisher / Author"], "Example Publisher")
+
 if __name__ == "__main__":
     unittest.main()
