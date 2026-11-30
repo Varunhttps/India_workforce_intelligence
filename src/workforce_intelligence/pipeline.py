@@ -64,7 +64,9 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             collected = collect_document(source["url"], raw_dir, session=session)
             document_text = Path(collected["local_path"]).read_text(encoding="utf-8")
             extracted_title = str(collected.get("page_title") or "").strip()
-            if extracted_title and extracted_title.casefold() not in {"previously collected source", "source"}:
+            generic_page_titles = {"previously collected source", "source", "linkedin", "facebook",
+                                  "instagram", "sign in", "log in", "login", "access denied"}
+            if extracted_title and extracted_title.casefold() not in generic_page_titles and len(extracted_title) > 5:
                 source["title"] = extracted_title
                 source_row["Source title"] = extracted_title
             source_publication_date = collected.get("publication_date") or source.get("search_published_date")
