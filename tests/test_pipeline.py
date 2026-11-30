@@ -76,7 +76,7 @@ class PipelineTests(unittest.TestCase):
             collect.return_value = {"local_path": str(document)}
             history = Path(tmp) / "history.jsonl"
             sources = Path(tmp) / "sources.jsonl"
-            with self.assertLogs("workforce_intelligence.pipeline", level="ERROR") as logs:
+            with self.assertLogs("workforce_intelligence.pipeline", level="WARNING") as logs:
                 with self.assertRaisesRegex(RuntimeError, "refusing to update cumulative history"):
                     run_research(
                         output_dir=tmp, extractor=FailingExtractor(),
