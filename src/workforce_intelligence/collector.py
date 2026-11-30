@@ -166,6 +166,20 @@ class _PinnedIPAdapter(HTTPAdapter):
         super().close()
 
 
+def _extract_page_title(html_bytes):
+    """Extract the article title from HTML metadata, not its URL."""
+    soup = BeautifulSoup(html_bytes.decode("utf-8", errors="replace"), "html.parser")
+    for selector in ('meta[property="og:title"]', 'meta[name="twitter:title"]'):
+        tag = soup.select_one(selector)
+        if tag and tag.get("content"):
+            title = tag["content"].strip()
+            if title:
+                return title
+    if soup.title and soup.title.get_text(strip=True):
+        return soup.title.get_text(" ", strip=True).strip()
+    return None
+
+
 def _extract_publication_date(html_bytes, headers=None):
     """Extract a publication date from page metadata or explicitly labeled visible text."""
     soup = BeautifulSoup(html_bytes.decode("utf-8", errors="replace"), "html.parser")
@@ -313,6 +327,7 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
             if not is_pdf and content_type not in {"text/html", "application/xhtml+xml", ""}:
                 raise ValueError(f"Unsupported source content type: {content_type or 'unknown'}")
             publication_date = None if is_pdf else _extract_publication_date(data, response.headers)
+            page_title = None if is_pdf else _extract_page_title(data)
             text = _extract_pdf(data) if is_pdf else _extract_html(data, final_url)
             if len(text.strip()) < 200:
                 raise ValueError("Extracted text is too short to review reliably.")
@@ -323,7 +338,7 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
             return {
                 "source_url": url, "final_url": final_url, "local_path": str(target),
                 "content_type": content_type, "bytes_downloaded": total,
-                "publication_date": publication_date,
+                "publication_date": publication_date, "page_title": page_title,
                 "extracted_characters": len(text), "collection_status": "Collected",
             }
     finally:
