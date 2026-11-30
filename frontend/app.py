@@ -329,7 +329,7 @@ else:
                 hide = ["Evidence / Supporting Information", "Supporting Evidence", "Review Notes", "Occurrences", "Weekly Status", "Research Status", "Interpretation Status", "Review Status"]
                 frame = frame.drop(columns=[col for col in hide if col in frame.columns], errors="ignore")
             if name == "Product Feature Opportunities":
-                frame = frame.drop(columns=["Workforce Planning Area"], errors="ignore")
+                frame = frame.drop(columns=["Workforce Planning Area", "Latest Week", "Observation Weeks"], errors="ignore")
             date_columns = ["Publication Date", "Access Date", "Research Date", "First Seen", "Latest Week", "Latest Evidence Date", "Last Updated"]
             frame = _display_dates(frame, date_columns)
             st.dataframe(frame, use_container_width=True, hide_index=True)
