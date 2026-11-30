@@ -41,6 +41,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertNotIn("Source Credibility Assessment", row)
         self.assertNotIn("Relevance Status", row)
         self.assertTrue(row["Source ID"].startswith("SRC-"))
+        self.assertTrue(row["Related Research IDs"])
         self.assertTrue(row["Related Research IDs"].startswith("RES-"))
         research = payloads["Market Research"]
         self.assertEqual(research[1][1], row["Source ID"])
@@ -203,3 +204,20 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_findings_missing_source_metadata_get_register_rows_and_ids(self):
+        findings = [{
+            "problem_type": "Skills gap", "description": "Missing skills",
+            "industry": "Manufacturing", "source_name": "Fallback article",
+            "source_url": "https://example.com/fallback", "source_platform": "Web",
+        }]
+        payloads = build_sheet_payloads(findings, [])
+        source_rows = payloads["Source Register"]
+        self.assertEqual(len(source_rows), 2)
+        source_row = dict(zip(source_rows[0], source_rows[1]))
+        self.assertEqual(source_row["Source URL"], "https://example.com/fallback")
+        self.assertTrue(source_row["Related Research IDs"])
+        research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
+        self.assertTrue(research_row["Source ID"])
+        self.assertEqual(research_row["Source ID"], source_row["Source ID"])
