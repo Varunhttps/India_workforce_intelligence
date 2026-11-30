@@ -13,8 +13,8 @@ A global public-source research agent that identifies and classifies reported wo
 3. Extract reported workforce problems using Gemini.
 4. Require a verbatim source excerpt for every accepted finding; the excerpt is checked against collected text and is not exported as an Evidence column.
 5. Classify source domains using transparent heuristics; these labels are prioritization hints, not endorsements.
-6. Publish the manager-facing report to one persistent Google spreadsheet.
-7. Update a persistent JSONL history so findings can be compared across weekly runs.
+6. Update a persistent JSONL history so findings can be compared across weekly runs and generate the Excel workbook.
+7. Publish the manager-facing report to one persistent Google spreadsheet when requested.
 
 Search-result dates are stored separately from publication dates stated in source material. Search country is not treated as proof of actual finding geography. Findings still need human review before external circulation.
 
@@ -50,7 +50,7 @@ Source/country growth is only a signal of research coverage expansion, not proof
 
 ## Weekly automation
 
-GitHub Actions runs every Monday at 06:00 UTC (11:30 India Standard Time). Manual runs support all three research modes. The workflow runs the regression test suite before research; research is skipped if tests fail. Only the research job has `contents: write` permission to commit updates to `data/findings_history.jsonl` and `data/source_history.jsonl`. If Google credentials or spreadsheet access are missing, the run fails visibly rather than silently reporting a successful publication.
+GitHub Actions runs every Monday at 06:00 UTC (11:30 India Standard Time). Manual runs support all three research modes. The workflow runs the regression suite before research; research is skipped if tests fail. Research generates the workbook and cumulative JSONL history without spreadsheet credentials. The generated history is validated and the regression suite is rerun; only then does a separate publishing step receive Google Sheets credentials and refresh the spreadsheet. The publisher rejects malformed/non-object JSONL, empty histories, or source records without URLs to avoid accidentally clearing a populated spreadsheet. The research/extraction step never receives Google Sheets credentials. If publishing credentials or spreadsheet access are missing, the run fails visibly rather than silently reporting success.
 
 ## Local setup and tests
 

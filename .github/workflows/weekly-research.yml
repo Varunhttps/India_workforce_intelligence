@@ -85,17 +85,15 @@ jobs:
           echo "automation_sha=${remote_sha}" >> "$GITHUB_OUTPUT"
           echo "findings_sha=$(sha256sum data/findings_history.jsonl | awk '{print $1}')" >> "$GITHUB_OUTPUT"
           echo "sources_sha=$(sha256sum data/source_history.jsonl | awk '{print $1}')" >> "$GITHUB_OUTPUT"
-      - name: Run research and update the persistent Google Sheet
+      - name: Run research and generate history
         env:
           TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
-          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
           RESEARCH_MODE: ${{ inputs.mode }}
           SOURCE_LIMIT: ${{ inputs.max_sources_per_industry }}
           COUNTRY_SEARCHED: ${{ inputs.country_searched }}
         run: |
-          for SECRET_NAME in TAVILY_API_KEY GEMINI_API_KEY GOOGLE_SHEET_ID GOOGLE_SERVICE_ACCOUNT_JSON; do
+          for SECRET_NAME in TAVILY_API_KEY GEMINI_API_KEY; do
             if [ -z "${!SECRET_NAME}" ]; then
               echo "Repository secret $SECRET_NAME must be configured." >&2
               exit 1
@@ -106,7 +104,7 @@ jobs:
           COUNTRY="${COUNTRY_SEARCHED:-}"
           COUNTRY_ARGS=()
           if [ -n "$COUNTRY" ]; then COUNTRY_ARGS=(--country-searched "$COUNTRY"); fi
-          PYTHONPATH=src python main.py --mode "$MODE" --max-sources-per-industry "$LIMIT" "${COUNTRY_ARGS[@]}" --output-dir research_output --history-path data/findings_history.jsonl --source-history-path data/source_history.jsonl --publish-google-sheets
+          PYTHONPATH=src python main.py --mode "$MODE" --max-sources-per-industry "$LIMIT" "${COUNTRY_ARGS[@]}" --output-dir research_output --history-path data/findings_history.jsonl --source-history-path data/source_history.jsonl
       - name: Validate generated history files
         run: |
           python - <<'PY'
@@ -127,6 +125,19 @@ jobs:
           PY
       - name: Run regression tests against generated history
         run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Publish validated research to Google Sheets
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          for SECRET_NAME in GOOGLE_SHEET_ID GOOGLE_SERVICE_ACCOUNT_JSON; do
+            if [ -z "${!SECRET_NAME}" ]; then
+              echo "Repository secret $SECRET_NAME must be configured." >&2
+              exit 1
+            fi
+          done
+          PYTHONPATH=src python -m workforce_intelligence.sheet_publisher --history-path data/findings_history.jsonl --source-history-path data/source_history.jsonl
       - name: Publish updated research history to a reviewable branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
