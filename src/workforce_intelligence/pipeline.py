@@ -63,6 +63,10 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
         try:
             collected = collect_document(source["url"], raw_dir, session=session)
             document_text = Path(collected["local_path"]).read_text(encoding="utf-8")
+            extracted_title = str(collected.get("page_title") or "").strip()
+            if extracted_title and extracted_title.casefold() not in {"previously collected source", "source"}:
+                source["title"] = extracted_title
+                source_row["Source title"] = extracted_title
             source_publication_date = collected.get("publication_date") or source.get("search_published_date")
             if source_publication_date:
                 source["publication_date"] = source_publication_date
