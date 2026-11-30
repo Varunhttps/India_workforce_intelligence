@@ -1,4 +1,5 @@
 import unittest
+from io import BytesIO
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -137,6 +138,7 @@ class CollectorSafetyTests(unittest.TestCase):
         response.headers["Content-Type"] = "text/html"
         response.headers["Content-Length"] = str(len(html))
         response.url = "https://example.org/article"
+        response.raw = BytesIO(html)
         response.iter_content = lambda chunk_size: iter([html])
         with TemporaryDirectory() as tmp:
             with patch("workforce_intelligence.collector.requests.Session.get", return_value=response), \
