@@ -18,6 +18,22 @@ def _job_block(workflow, job_name):
 
 
 class WeeklyWorkflowSafetyTests(unittest.TestCase):
+    def test_workflow_actions_are_pinned_to_full_commit_shas(self):
+        for workflow_path in (
+            ROOT / ".github" / "workflows" / "tests.yml",
+            WORKFLOW_PATH,
+        ):
+            workflow = workflow_path.read_text(encoding="utf-8")
+            for action in ("actions/checkout", "actions/setup-python"):
+                refs = re.findall(rf"uses: {re.escape(action)}@([^\s#]+)", workflow)
+                self.assertTrue(refs, f"{action} must be used in {workflow_path.name}")
+                for ref in refs:
+                    self.assertRegex(
+                        ref,
+                        r"^[0-9a-f]{40}$",
+                        f"{action} must be pinned to a full commit SHA, got {ref!r}",
+                    )
+
     def test_tests_job_is_read_only_and_does_not_persist_checkout_credentials(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
         tests_job = _job_block(workflow, "tests")
@@ -27,8 +43,8 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertIn("    permissions:", tests_job)
         self.assertIn("      contents: read", tests_job)
         self.assertIn("          persist-credentials: false", tests_job)
-        checkout_block = tests_job.split("      - uses: actions/checkout@v7", 1)[1].split(
-            "      - uses: actions/setup-python@v7", 1
+        checkout_block = tests_job.split("      - uses: actions/checkout@", 1)[1].split(
+            "      - uses: actions/setup-python@", 1
         )[0]
         self.assertIn("          ref: main", checkout_block,
                       "preflight job must test the same main branch the research job checks out")
@@ -49,8 +65,8 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
     def test_research_and_sheet_publish_steps_do_not_expose_github_write_token(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
         research_job = _job_block(workflow, "weekly-research")
-        checkout_block = research_job.split("      - uses: actions/checkout@v7", 1)[1].split(
-            "      - uses: actions/setup-python@v7", 1
+        checkout_block = research_job.split("      - uses: actions/checkout@", 1)[1].split(
+            "      - uses: actions/setup-python@", 1
         )[0]
         self.assertIn("ref: main", checkout_block)
         self.assertIn("persist-credentials: false", checkout_block,
@@ -142,8 +158,8 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertNotIn("contents: write", workflow)
         tests_job = _job_block(workflow, "tests")
         self.assertTrue(tests_job, "CI workflow must include a tests job")
-        checkout_block = tests_job.split("      - uses: actions/checkout@v7", 1)[1].split(
-            "      - uses: actions/setup-python@v7", 1
+        checkout_block = tests_job.split("      - uses: actions/checkout@", 1)[1].split(
+            "      - uses: actions/setup-python@", 1
         )[0]
         self.assertIn("persist-credentials: false", checkout_block)
 
