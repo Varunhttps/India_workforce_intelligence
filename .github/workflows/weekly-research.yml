@@ -119,7 +119,7 @@ jobs:
                   try:
                       record = json.loads(line)
                   except json.JSONDecodeError as exc:
-                      raise SystemExit(f"{path}:{line_no}: invalid JSON: {exc") from exc
+                      raise SystemExit(f"{path}:{line_no}: invalid JSON: {exc}") from exc
                   if not isinstance(record, dict):
                       raise SystemExit(f"{path}:{line_no}: record must be a JSON object")
           PY
