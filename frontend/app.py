@@ -274,11 +274,20 @@ else:
         st.info("Skill signals will appear when published findings match skill-cluster keywords.")
 
     st.subheader("Top 10 Workforce Problems")
+    problem_labels = findings["Identified Problem"].dropna().astype(str).str.strip()
     problem_counts = (
-        findings.dropna(subset=["Identified Problem"])
-        .groupby("Identified Problem").size()
-        .sort_values(ascending=False).head(10)
+        problem_labels[problem_labels.ne("")]
+        .groupby(problem_labels.str.casefold())
+        .size()
+        .sort_values(ascending=False)
     )
+    # Merge case-only variants (e.g. "Talent shortage" and "talent shortage")
+    # and display one consistent title for the consolidated category.
+    display_labels = {
+        "talent shortage": "Talent shortage",
+    }
+    problem_counts.index = [display_labels.get(label, label.title()) for label in problem_counts.index]
+    problem_counts = problem_counts.groupby(level=0).sum().sort_values(ascending=False).head(10)
     if not problem_counts.empty:
         problem_chart_data = problem_counts.rename_axis("Workforce Problem").reset_index(name="Finding Count")
         render_labeled_horizontal_bars(
