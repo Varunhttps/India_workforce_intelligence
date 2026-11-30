@@ -1,5 +1,5 @@
 import unittest
-from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS
+from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS, _clean_source_title
 
 
 class GoogleSheetsPayloadTests(unittest.TestCase):
