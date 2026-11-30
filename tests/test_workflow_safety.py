@@ -25,7 +25,7 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         ):
             workflow = workflow_path.read_text(encoding="utf-8")
             for action in ("actions/checkout", "actions/setup-python"):
-                refs = re.findall(rf"uses: {re.escape(action)}@([^\\s#]+)", workflow)
+                refs = re.findall(rf"uses: {re.escape(action)}@([^\s#]+)", workflow)
                 self.assertTrue(refs, f"{action} must be used in {workflow_path.name}")
                 for ref in refs:
                     self.assertRegex(
