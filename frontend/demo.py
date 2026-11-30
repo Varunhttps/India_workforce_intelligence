@@ -13,6 +13,7 @@ from frontend.demo_data import load_demo_findings
 
 def _parse_date_series(series):
     parsed = pd.to_datetime(series, errors="coerce", format="%Y-%m-%d")
+    parsed = parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d-%m-%Y"))
     return parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d%m%Y"))
 
 
@@ -113,13 +114,14 @@ else:
     st.info("No keyword-mapped skills were detected in this snapshot.")
 
 st.subheader("Top 10 Workforce Problems")
-problem_counts = (
-    df.dropna(subset=["Identified Problem"])
-    .groupby("Identified Problem").size()
-    .sort_values(ascending=False).head(10)
-)
+problem_labels = df["Identified Problem"].dropna().astype(str).str.strip()
+problem_labels = problem_labels[problem_labels != ""]
+problem_counts = problem_labels.groupby(problem_labels.str.casefold()).size().sort_values(ascending=False).head(10)
 if not problem_counts.empty:
-    problem_chart_data = problem_counts.rename_axis("Workforce Problem").reset_index(name="Finding Count")
+    canonical_labels = problem_labels.groupby(problem_labels.str.casefold()).first()
+    problem_chart_data = problem_counts.rename_axis("Problem Key").reset_index(name="Finding Count")
+    problem_chart_data["Workforce Problem"] = problem_chart_data["Problem Key"].map(canonical_labels)
+    problem_chart_data = problem_chart_data[["Workforce Problem", "Finding Count"]]
     render_labeled_horizontal_bars(
         problem_chart_data, "Workforce Problem", "Finding Count",
         "Number of findings", height=340
@@ -131,10 +133,11 @@ st.subheader("Manager action intelligence")
 manager = recommend_manager_actions(df, pd.DataFrame())
 if manager:
     manager_df = pd.DataFrame(manager)
-    manager_display = _display_dates(manager_df, ["First Seen", "Last Seen", "Latest Evidence Date", "Last Updated"])
+    manager_display = manager_df.drop(columns=["Priority", "First Seen", "Last Seen", "Observation Weeks"], errors="ignore")
+    manager_display = _display_dates(manager_display, ["Latest Evidence Date", "Last Updated"])
     st.dataframe(manager_display, use_container_width=True, hide_index=True)
     for _, item in manager_df.head(5).iterrows():
-        with st.expander(f"{item['Priority']} · {item['Industry']} · {item['Workforce Problem']}"):
+        with st.expander(f"{item['Industry']} · {item['Workforce Problem']}"):
             st.write("**Suggested action:**", item.get("Recommended Next Step"))
             st.write("**Rationale:**", item.get("Score Rationale"))
             for url in item.get("Evidence URLs", []):

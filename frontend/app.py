@@ -9,6 +9,7 @@ import gspread
 import pandas as pd
 import requests
 import streamlit as st
+from urllib.parse import urlparse
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
@@ -87,6 +88,24 @@ def _display_dates(frame, columns):
     return frame
 
 
+def _clean_source_register_titles(frame):
+    """Clean generic legacy source titles in the live dashboard view."""
+    frame = frame.copy()
+    title_col = next((c for c in frame.columns if str(c).strip().casefold() == "source title"), None)
+    url_col = next((c for c in frame.columns if str(c).strip().casefold() == "source url"), None)
+    if title_col:
+        generic = {"", "source", "previously collected source"}
+        def clean(row):
+            title = str(row.get(title_col) or "").strip()
+            if title.casefold() not in generic:
+                return title
+            url = str(row.get(url_col) or "")
+            host = (urlparse(url).hostname or "").lower().removeprefix("www.")
+            return f"Source — {host}" if host else "Source — title unavailable"
+        frame[title_col] = frame.apply(clean, axis=1)
+    return frame
+
+
 SHEET_NAMES = ["Source Register", "Market Research", "Market Insights & Trends", "Product Feature Opportunities"]
 LOAD_SHEET_NAMES = [*SHEET_NAMES, "Weekly Trends"]
 
@@ -107,6 +126,8 @@ def load_sheets():
             data[name] = pd.DataFrame(values)
         except gspread.WorksheetNotFound:
             data[name] = pd.DataFrame()
+    if "Source Register" in data:
+        data["Source Register"] = _clean_source_register_titles(data["Source Register"])
     return data, book.url
 
 
@@ -237,7 +258,7 @@ else:
             else:
                 columns = [c for c in [
                     "Industry", "Sub-industry", "Identified Problem", "Problem Description", "Country",
-                    "Region", "First Seen", "Latest Week", "Source URL"
+                    "Region", "Source URL"
                 ] if c in frame.columns]
                 st.dataframe(frame[columns], use_container_width=True, hide_index=True)
 
@@ -274,13 +295,14 @@ else:
         st.info("Skill signals will appear when published findings match skill-cluster keywords.")
 
     st.subheader("Top 10 Workforce Problems")
-    problem_counts = (
-        findings.dropna(subset=["Identified Problem"])
-        .groupby("Identified Problem").size()
-        .sort_values(ascending=False).head(10)
-    )
+    problem_labels = findings["Identified Problem"].dropna().astype(str).str.strip()
+    problem_labels = problem_labels[problem_labels != ""]
+    problem_counts = problem_labels.groupby(problem_labels.str.casefold()).size().sort_values(ascending=False).head(10)
     if not problem_counts.empty:
-        problem_chart_data = problem_counts.rename_axis("Workforce Problem").reset_index(name="Finding Count")
+        canonical_labels = problem_labels.groupby(problem_labels.str.casefold()).first()
+        problem_chart_data = problem_counts.rename_axis("Problem Key").reset_index(name="Finding Count")
+        problem_chart_data["Workforce Problem"] = problem_chart_data["Problem Key"].map(canonical_labels)
+        problem_chart_data = problem_chart_data[["Workforce Problem", "Finding Count"]]
         render_labeled_horizontal_bars(
             problem_chart_data, "Workforce Problem", "Finding Count",
             "Number of findings", height=340
@@ -330,7 +352,9 @@ else:
                 frame = frame.drop(columns=[col for col in hide if col in frame.columns], errors="ignore")
             if name == "Product Feature Opportunities":
                 frame = frame.drop(columns=["Workforce Planning Area"], errors="ignore")
-            date_columns = ["Publication Date", "Access Date", "Research Date", "First Seen", "Latest Week", "Latest Evidence Date", "Last Updated"]
+            hide_display_only = ["First Seen", "Latest Week", "Observation Weeks", "Priority"]
+            frame = frame.drop(columns=[col for col in hide_display_only if col in frame.columns], errors="ignore")
+            date_columns = ["Publication Date", "Access Date", "Research Date", "Latest Evidence Date", "Last Updated"]
             frame = _display_dates(frame, date_columns)
             st.dataframe(frame, use_container_width=True, hide_index=True)
     st.link_button("Open full Google Spreadsheet", sheet_url)
