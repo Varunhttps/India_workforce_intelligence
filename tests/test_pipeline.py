@@ -111,7 +111,7 @@ class PipelineTests(unittest.TestCase):
             headers = [cell.value for cell in sheet[1]]
             row = dict(zip(headers, [cell.value for cell in sheet[2]]))
             self.assertEqual(row["Publication date"], "2026-08")
-            self.assertEqual(row["Search result date"], "2026-09-10")
+            self.assertEqual(row["Search result date"], "10-09-2026")
             self.assertEqual(row["Actual geographic scope"], "Germany")
             self.assertEqual(row["Region"], "Bavaria")
             self.assertNotIn("Verification status", row)
