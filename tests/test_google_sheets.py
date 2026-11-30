@@ -200,12 +200,6 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertNotIn("Occurrences", history_row)
         self.assertEqual(len(payloads["Source Register"]), 2)
 
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_findings_missing_source_metadata_get_register_rows_and_ids(self):
         findings = [{
             "problem_type": "Skills gap", "description": "Missing skills",
@@ -221,3 +215,6 @@ if __name__ == "__main__":
         research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
         self.assertTrue(research_row["Source ID"])
         self.assertEqual(research_row["Source ID"], source_row["Source ID"])
+
+if __name__ == "__main__":
+    unittest.main()
