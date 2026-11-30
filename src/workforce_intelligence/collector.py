@@ -180,6 +180,98 @@ def _extract_page_title(html_bytes):
     return None
 
 
+def _extract_publisher_author(html_bytes):
+    """Extract an article author or publisher from explicit metadata; use site name last."""
+    soup = BeautifulSoup(html_bytes.decode("utf-8", errors="replace"), "html.parser")
+    generic = {"author", "publisher", "unknown", "none", "n/a", "na", "staff", "editorial team"}
+
+    def clean(value):
+        if isinstance(value, dict):
+            value = value.get("name") or value.get("alternateName")
+            if value is None:
+                return None
+        if isinstance(value, list):
+            names = [clean(item) for item in value]
+            names = [name for name in names if name]
+            return ", ".join(names) if names else None
+        if not isinstance(value, str):
+            return None
+        value = re.sub(r"\\s+", " ", value).strip()
+        if not value or len(value) > 250 or value.casefold() in generic:
+            return None
+        if value.startswith(("http://", "https://")):
+            return None
+        return value
+
+    def tag_value(tag):
+        value = tag.get("content") or tag.get("value")
+        if value:
+            return clean(value)
+        name_tag = tag.find(attrs={"itemprop": "name"})
+        if name_tag:
+            value = clean(name_tag.get_text(" ", strip=True))
+            if value:
+                return value
+        return clean(tag.get_text(" ", strip=True))
+
+    author_meta = []
+    for selector in ('meta[name="author"]', 'meta[property="article:author"]',
+                    'meta[name="article:author"]', 'meta[property="og:author"]',
+                    'meta[name="twitter:creator"]'):
+        for tag in soup.select(selector):
+            value = tag_value(tag)
+            if value:
+                author_meta.append(value)
+    for selector in ('[itemprop="author"]', '[rel="author"]'):
+        for tag in soup.select(selector):
+            value = tag_value(tag)
+            if value:
+                author_meta.append(value)
+
+    jsonld_authors, jsonld_publishers = [], []
+    for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
+        try:
+            payload = json.loads(script.string or script.get_text())
+        except (TypeError, json.JSONDecodeError):
+            continue
+        stack = [payload]
+        while stack:
+            item = stack.pop()
+            if isinstance(item, dict):
+                if item.get("author") is not None:
+                    value = clean(item.get("author"))
+                    if value:
+                        jsonld_authors.append(value)
+                if item.get("publisher") is not None:
+                    value = clean(item.get("publisher"))
+                    if value:
+                        jsonld_publishers.append(value)
+                stack.extend(reversed([v for v in item.values() if isinstance(v, (dict, list))]))
+            elif isinstance(item, list):
+                stack.extend(reversed(item))
+
+    publisher_meta = []
+    for selector in ('meta[property="article:publisher"]', 'meta[name="publisher"]',
+                    '[itemprop="publisher"]'):
+        for tag in soup.select(selector):
+            value = tag_value(tag)
+            if value:
+                publisher_meta.append(value)
+
+    site_names = []
+    for selector in ('meta[property="og:site_name"]', 'meta[name="application-name"]',
+                    'meta[name="twitter:site"]'):
+        for tag in soup.select(selector):
+            value = tag_value(tag)
+            if value:
+                site_names.append(value)
+
+    for candidates in (author_meta, jsonld_authors, publisher_meta, jsonld_publishers, site_names):
+        if candidates:
+            return candidates[0]
+    return None
+
+
 def _extract_publication_date(html_bytes, headers=None):
     """Extract a publication date from page metadata or explicitly labeled visible text."""
     soup = BeautifulSoup(html_bytes.decode("utf-8", errors="replace"), "html.parser")
@@ -328,6 +420,7 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
                 raise ValueError(f"Unsupported source content type: {content_type or 'unknown'}")
             publication_date = None if is_pdf else _extract_publication_date(data, response.headers)
             page_title = None if is_pdf else _extract_page_title(data)
+            publisher_author = None if is_pdf else _extract_publisher_author(data)
             text = _extract_pdf(data) if is_pdf else _extract_html(data, final_url)
             if len(text.strip()) < 200:
                 raise ValueError("Extracted text is too short to review reliably.")
@@ -339,6 +432,7 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
                 "source_url": url, "final_url": final_url, "local_path": str(target),
                 "content_type": content_type, "bytes_downloaded": total,
                 "publication_date": publication_date, "page_title": page_title,
+                "publisher_author": publisher_author,
                 "extracted_characters": len(text), "collection_status": "Collected",
             }
     finally:
