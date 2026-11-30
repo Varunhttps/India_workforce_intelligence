@@ -84,12 +84,12 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         source_row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
         self.assertEqual(source_row["Sub-industry"], "Electronics")
         self.assertEqual(source_row["Related Research IDs"].startswith("RES-"), True)
-        self.assertEqual(source_row["Publication Date"], "20112026")
-        self.assertEqual(source_row["Access Date"], "28112026")
+        self.assertEqual(source_row["Publication Date"], "20-11-2026")
+        self.assertEqual(source_row["Access Date"], "28-11-2026")
         research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
-        self.assertEqual(research_row["Research Date"], "28112026")
-        self.assertEqual(research_row["First Seen"], "28112026")
-        self.assertEqual(research_row["Latest Week"], "23112026")
+        self.assertEqual(research_row["Research Date"], "28-11-2026")
+        self.assertEqual(research_row["First Seen"], "28-11-2026")
+        self.assertEqual(research_row["Latest Week"], "23-11-2026")
 
     def test_market_research_exports_exact_observation_weeks_for_dashboard(self):
         history = [{
@@ -176,7 +176,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         insights = payloads["Market Insights & Trends"]
         alpha = next(dict(zip(insights[0], row)) for row in insights[1:] if row[2] == "Alpha Logistics")
         self.assertGreaterEqual(alpha["Distinct Problem Count"], 1)
-        self.assertEqual(alpha["Latest Evidence Date"], "23112026")
+        self.assertEqual(alpha["Latest Evidence Date"], "23-11-2026")
 
     def test_historical_findings_are_retained_in_cumulative_payload(self):
         history = [{
