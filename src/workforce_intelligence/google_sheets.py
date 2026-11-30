@@ -44,12 +44,12 @@ SHEET_HEADERS = {
 
 
 def _format_ddmmyyyy(value: Any) -> Any:
-    """Format ISO date strings as DDMMYYYY for published spreadsheet cells."""
+    """Format ISO date strings as DD-MM-YYYY for published spreadsheet cells."""
     if value is None or str(value).strip() == "":
         return ""
     text = str(value).strip()
     try:
-        return date.fromisoformat(text[:10]).strftime("%d%m%Y")
+        return date.fromisoformat(text[:10]).strftime("%d-%m-%Y")
     except (TypeError, ValueError):
         return value
 
@@ -250,7 +250,34 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
     sources = list(sources or [])
     source_history_records = list(source_history_records or [])
     source_dates = {record.get("source_url") or record.get("Source URL"): record.get("first_found_date") for record in source_history_records}
-    known_urls = {s.get("Source URL") for s in sources}
+    known_urls = {s.get("Source URL") for s in sources if s.get("Source URL")}
+    # Ensure every finding is represented in the Source Register, even when
+    # the separately collected source metadata list omitted it.
+    for finding in normalized:
+        url = finding.get("source_url") or ""
+        if url and url not in known_urls:
+            sources.append({
+                "Source title": finding.get("source_name") or url,
+                "Source URL": url, "Source platform": finding.get("source_platform") or "Web",
+                "Industry searched": finding.get("industry"), "Publication date": finding.get("publication_date") or "",
+                "Access Date": today,
+            })
+            known_urls.add(url)
+    # Findings with no URL still receive a visible placeholder source-register
+    # entry and a stable ID; the missing URL is not fabricated.
+    for finding in normalized:
+        if not finding.get("source_url"):
+            title = finding.get("source_name") or (
+                "Source not provided — " + str(finding.get("industry") or "Unclassified")
+                + " — " + str(finding.get("problem_type") or "Unclassified")
+            )
+            if not any(not (s.get("Source URL") or "") and (s.get("Source title") or "") == title for s in sources):
+                sources.append({
+                    "Source title": title, "Source URL": "",
+                    "Source platform": finding.get("source_platform") or "Unknown",
+                    "Industry searched": finding.get("industry"), "Publication date": "",
+                    "Access Date": today,
+                })
     for old in history_records:
         url = old.get("source_url")
         if url and url not in known_urls:
@@ -282,11 +309,16 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
 
 
     source_id_by_url = {}
+    source_id_by_name = {}
     source_rows = []
     for source in sources:
         url = source.get("Source URL") or ""
-        source_id = _stable_id("SRC", url or str(source.get("Source title") or ""))
-        source_id_by_url[url] = source_id
+        title = str(source.get("Source title") or "")
+        source_id = _stable_id("SRC", url or title or "source-not-provided")
+        if url:
+            source_id_by_url[url] = source_id
+        if title:
+            source_id_by_name[title.strip().casefold()] = source_id
         source_rows.append([
             source_id, _cell(source.get("Source title")), _cell(url),
             _cell(source.get("Source platform") or "Website"), "",
@@ -296,6 +328,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         ])
 
     finding_ids = {}
+    research_ids_by_source_id = {}
     research_rows = []
     opportunity_rows = []
     industry_groups = {}
@@ -307,7 +340,9 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         meta = metadata_by_identity.get(_identity(row) + "|" + str(row.get("source_url") or ""), {})
         rid = _stable_id("RES", _identity(row) + "|" + str(row.get("source_url") or ""))
         finding_ids.setdefault(row.get("source_url"), []).append(rid)
-        sid = source_id_by_url.get(row.get("source_url"), "")
+        source_url = row.get("source_url") or ""
+        sid = source_id_by_url.get(source_url) or source_id_by_name.get(str(row.get("source_name") or "").strip().casefold()) or _stable_id("SRC", "MISSING|" + _identity(row))
+        research_ids_by_source_id.setdefault(sid, []).append(rid)
         research_rows.append([
             rid, sid, _cell(row.get("industry")), _cell(row.get("sub_industry")),
             _cell(row.get("problem_type") or "Workforce planning"), _cell(row.get("problem_type")),
@@ -396,6 +431,8 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
             _format_ddmmyyyy(trend.get("last_seen")),
         ])
 
+    for source_row in source_rows:
+        source_row[-1] = ", ".join(sorted(set(research_ids_by_source_id.get(source_row[0], []))))
     source_rows.sort(key=lambda row: (str(row[5] or "").casefold(), str(row[1] or "").casefold()))
     research_rows.sort(key=lambda row: (str(row[2] or "").casefold(), str(row[5] or "").casefold()))
     insight_rows.sort(key=lambda row: (str(row[2] or "").casefold()))
