@@ -112,6 +112,21 @@ if skills:
 else:
     st.info("No keyword-mapped skills were detected in this snapshot.")
 
+st.subheader("Top 10 Workforce Problems")
+problem_counts = (
+    df.dropna(subset=["Identified Problem"])
+    .groupby("Identified Problem").size()
+    .sort_values(ascending=False).head(10)
+)
+if not problem_counts.empty:
+    problem_chart_data = problem_counts.rename_axis("Workforce Problem").reset_index(name="Finding Count")
+    render_labeled_horizontal_bars(
+        problem_chart_data, "Workforce Problem", "Finding Count",
+        "Number of findings", height=340
+)
+else:
+    st.info("Top problem rankings will appear when findings are available.")
+
 st.subheader("Manager action intelligence")
 manager = recommend_manager_actions(df, pd.DataFrame())
 if manager:
@@ -128,6 +143,6 @@ else:
     st.info("Manager action suggestions need more populated data.")
 
 st.subheader("Raw research snapshot")
-display_cols = ["Industry", "Identified Problem", "Problem Description", "Country", "Source Name", "Source Platform", "Weeks Seen", "Source URL"]
+display_cols = ["Industry", "Sub-industry", "Identified Problem", "Problem Description", "Country", "Source Name", "Source Platform", "Weeks Seen", "Source URL"]
 display_frame = _display_dates(df[display_cols], ["First Seen", "Last Seen"])
 st.dataframe(display_frame, use_container_width=True, hide_index=True)

@@ -42,6 +42,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('_display_dates(frame, date_columns)', app)
         self.assertIn('strftime("%d%m%Y")', demo)
         self.assertIn('_display_dates', demo)
+        self.assertIn('"Industry", "Sub-industry", "Identified Problem"', app)
+        self.assertIn('"Industry", "Sub-industry", "Identified Problem"', demo)
 
     def test_offline_demo_runs_without_streamlit_runtime_exceptions(self):
         demo_path = Path(__file__).resolve().parents[1] / "frontend" / "demo.py"
