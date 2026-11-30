@@ -536,4 +536,8 @@ def publish_to_google_sheets(findings, sources, spreadsheet_id=None, service_acc
         worksheet.freeze(rows=1)
         if title == "Weekly Trends":
             worksheet.format("E:E", {"numberFormat": {"type": "NUMBER", "pattern": "0"}})
+            worksheet.hide()
+        if title == "Product Feature Opportunities":
+            # Hide Priority from the visible sheet while retaining it for internal logic.
+            worksheet.hide_columns(8, 9)
     return spreadsheet.url
