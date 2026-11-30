@@ -126,5 +126,23 @@ class CollectorSafetyTests(unittest.TestCase):
         self.assertEqual(connect.call_args.kwargs["socket_options"], connection.socket_options)
 
 
+    def test_collector_returns_publisher_author_metadata_without_network(self):
+        html = (
+            b'<html><head><meta name="author" content="Jane Doe"></head><body><p>'
+            + b"Workforce planning research demonstrates that the organization is changing hiring and training practices. " * 12
+            + b"</p></body></html>"
+        )
+        response = requests.Response()
+        response.status_code = 200
+        response.headers["Content-Type"] = "text/html"
+        response.headers["Content-Length"] = str(len(html))
+        response.url = "https://example.org/article"
+        response.iter_content = lambda chunk_size: iter([html])
+        with TemporaryDirectory() as tmp:
+            with patch("workforce_intelligence.collector.requests.Session.get", return_value=response), \
+                 patch("workforce_intelligence.collector._validate_public_url", return_value=None):
+                result = collect_document("https://example.org/article", tmp)
+        self.assertEqual(result["publisher_author"], "Jane Doe")
+
 if __name__ == "__main__":
     unittest.main()
