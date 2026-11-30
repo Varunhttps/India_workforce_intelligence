@@ -98,6 +98,22 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertEqual(research_row["First Seen"], "28-11-2026")
         self.assertEqual(research_row["Latest Week"], "23-11-2026")
 
+    def test_compact_historical_dates_and_observation_weeks_are_dd_mm_yyyy(self):
+        payloads = build_sheet_payloads(
+            [], [], research_date="24112026",
+            history_records=[{
+                "problem_type": "Skills gap", "description": "Example", "industry": "Manufacturing",
+                "source_url": "https://example.com/example", "first_seen": "20261120",
+                "last_seen": "24112026", "first_seen_week": "20261116", "last_seen_week": "20261123",
+                "weeks_seen": ["20261116", "20261123"], "occurrences": 2,
+            }]
+        )
+        research = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
+        self.assertEqual(research["Research Date"], "24-11-2026")
+        self.assertEqual(research["First Seen"], "20-11-2026")
+        self.assertEqual(research["Latest Week"], "23-11-2026")
+        self.assertEqual(research["Observation Weeks"], "16-11-2026, 23-11-2026")
+
     def test_market_research_exports_exact_observation_weeks_for_dashboard(self):
         history = [{
             "problem_type": "Skilled worker shortage",
