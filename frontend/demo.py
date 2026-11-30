@@ -22,7 +22,7 @@ def _display_dates(frame, columns):
     for column in columns:
         if column in frame.columns:
             parsed = _parse_date_series(frame[column])
-            frame[column] = parsed.dt.strftime("%d%m%Y").where(parsed.notna(), frame[column])
+            frame[column] = parsed.dt.strftime("%d-%m-%Y").where(parsed.notna(), frame[column])
     return frame
 
 

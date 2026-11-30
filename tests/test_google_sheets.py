@@ -1,5 +1,5 @@
 import unittest
-from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS
+from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS, _clean_source_title
 
 
 class GoogleSheetsPayloadTests(unittest.TestCase):
@@ -237,6 +237,12 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
         self.assertEqual(row["Source Title"], "Source — linkedin.com")
         self.assertNotIn("Previously collected", row["Source Title"])
+
+    def test_legacy_generic_source_title_is_cleaned_using_domain(self):
+        self.assertEqual(
+            _clean_source_title("Previously collected source", "https://www.example.com/a"),
+            "Source — example.com",
+        )
 
 if __name__ == "__main__":
     unittest.main()
