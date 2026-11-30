@@ -47,6 +47,13 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('format="%d-%m-%Y"', source)
         self.assertIn('groupby(problem_labels.str.casefold())', source)
 
+    def test_dashboard_weekly_header_and_manager_date_display_use_dd_mm_yyyy(self):
+        app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
+        source = app_path.read_text(encoding="utf-8")
+        self.assertIn('week_start().strftime("%d-%m-%Y")', source)
+        self.assertIn('["Latest Evidence"])', source)
+        self.assertIn('"First Seen", "Latest Week", "Last Seen"', source)
+
     def test_frontend_visible_date_fields_use_dd_mm_yyyy(self):
         root = Path(__file__).resolve().parents[1]
         app = (root / "frontend" / "app.py").read_text(encoding="utf-8")
