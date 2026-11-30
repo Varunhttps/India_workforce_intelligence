@@ -2,6 +2,7 @@
 from __future__ import annotations
 import json
 import re
+from datetime import datetime
 from urllib.parse import urlparse
 from typing import Any
 
@@ -20,7 +21,7 @@ INDUSTRY RULES:
 GEOGRAPHY RULES:
 - Do not infer a country from the search query, source domain, company headquarters, or an example.
 - Populate country/region only when the source explicitly connects the problem to that geography. Use Global only when the source explicitly describes a global problem.
-- Return null for unsupported fields.
+- Return null for unsupported fields. - For publication_date, return DD-MM-YYYY when explicitly available; otherwise null. User-facing tables, dashboards and exports must display dates as DD-MM-YYYY.
 For each finding, also write a concise business_impact describing the operational or financial consequence explicitly stated or directly supported by the source. Do not invent numerical impacts or causal claims. Return only JSON in this shape: {"findings":[{"problem_type":"...","description":"...","business_impact":"...","supporting_quote":"exact verbatim excerpt","industry":"...","country":null,"region":null,"sub_industry":null,"company":null,"publication_date":null,"data_period":null}]}. Each finding needs problem_type, concise description, business_impact and supporting_quote: an exact short excerpt copied verbatim from the source text. If impact is not supported, return null. Do not add confidence or HR category fields."""
 
 _COUNTRY_ALIASES = {
@@ -78,6 +79,23 @@ def _industry_relevant(item: dict, target: str, source_text: str) -> bool:
         aliases += ["banking", "financial services", "financial sector"]
     return any(term in combined for term in aliases)
 
+def _normalize_publication_date(value):
+    """Normalize extractor publication dates to canonical ISO for internal calculations."""
+    if value is None or not str(value).strip():
+        return None
+    text = str(value).strip()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d",
+                 "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y"):
+        try:
+            return datetime.strptime(text[:10] if fmt == "%Y-%m-%d" else text, fmt).date().isoformat()
+        except ValueError:
+            continue
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).date().isoformat()
+    except ValueError:
+        return None
+
+
 def build_extraction_prompt(source_text, source_metadata):
     metadata = {k: source_metadata.get(k) for k in ("title", "url", "industry", "country_searched", "search_published_date", "publication_date")}
     return SYSTEM_PROMPT + "\nTARGET INDUSTRY (search lead only):\n" + str(source_metadata.get("industry") or "Not specified") + "\nSOURCE METADATA (not proof of geography):\n" + json.dumps(metadata, ensure_ascii=False) + "\nSOURCE TEXT:\n" + source_text[:100000]
@@ -93,6 +111,7 @@ def parse_extraction_response(response_text, source_metadata, source_text=""):
         if not isinstance(item, dict):
             continue
         row = {k: item.get(k) for k in EXTRACTION_FIELDS}
+        row["publication_date"] = _normalize_publication_date(row.get("publication_date"))
         if not row.get("problem_type") or not row.get("description"):
             continue
         quote = str(item.get('supporting_quote') or '').strip()
