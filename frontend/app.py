@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from datetime import date, timedelta
 
+import altair as alt
 import gspread
 import pandas as pd
 import requests
@@ -128,6 +129,28 @@ def week_start(today=None):
     return today - timedelta(days=today.weekday())
 
 
+def render_labeled_horizontal_bars(data, category, value, axis_title, height=300):
+    chart_data = data.copy().sort_values(value, ascending=False)
+    chart_data["Label"] = chart_data[value].astype(int).astype(str)
+    sort_order = alt.EncodingSortField(field=value, order="descending")
+    max_value = max(1, int(chart_data[value].max()))
+    scale = alt.Scale(domain=[0, max_value * 1.25])
+    bars = alt.Chart(chart_data).mark_bar().encode(
+        x=alt.X(f"{value}:Q", title=axis_title, scale=scale),
+        y=alt.Y(f"{category}:N", sort=sort_order, title=None),
+        tooltip=[f"{category}:N", f"{value}:Q"],
+    )
+    labels = alt.Chart(chart_data).mark_text(align="left", dx=5).encode(
+        x=alt.X(f"{value}:Q", scale=scale),
+        y=alt.Y(f"{category}:N", sort=sort_order),
+        text="Label:N",
+    )
+    st.altair_chart(
+        (bars + labels).properties(height=max(height, 34 * len(chart_data))),
+        use_container_width=True,
+    )
+
+
 st.title("🌍 Global Workforce Intelligence")
 
 with st.sidebar:
@@ -247,7 +270,8 @@ else:
         st.dataframe(skill_frame[display_skill_columns], use_container_width=True, hide_index=True)
     else:
         st.info("Skill signals will appear when published findings match skill-cluster keywords.")
-        st.subheader("Top 10 Workforce Problems")
+
+    st.subheader("Top 10 Workforce Problems")
     problem_counts = (
         findings.dropna(subset=["Identified Problem"])
         .groupby("Identified Problem").size()
@@ -262,7 +286,7 @@ else:
     else:
         st.info("Top problem rankings will appear when findings are available.")
 
-st.subheader("Manager Action & Opportunity Intelligence")
+    st.subheader("Manager Action & Opportunity Intelligence")
     st.caption("Ranked investigation suggestions from research evidence. Scores measure research coverage and recency—not verified workforce severity.")
     manager_rows = recommend_manager_actions(findings, trends if "trends" in locals() else pd.DataFrame())
     if manager_rows:
