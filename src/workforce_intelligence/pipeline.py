@@ -9,7 +9,7 @@ from .discovery import discover_sources
 from .collector import collect_document
 from .gemini_client import GeminiExtractor
 from .history import update_history
-from .source_history import update_source_history
+from .source_history import update_source_history, save_source_history
 from .trend_analysis import analyze_weekly_trends, analyze_opportunity_changes
 from .reporting import export_workbook
 from .google_sheets import _opportunity, publish_to_google_sheets
@@ -31,6 +31,31 @@ def _source_credibility_assessment(source_class, platform):
     if "industry body" in source_class:
         return "Moderate — industry association or trade body"
     return "Unclassified — publisher type not recognised by current rules"
+
+
+def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
+    """Recover real HTML titles for a small bounded batch of old generic source records."""
+    generic = {"", "source", "previously collected source"}
+    updated = False
+    attempted = 0
+    for record in records or []:
+        title = str(record.get("source_title") or record.get("Source title") or "").strip()
+        url = str(record.get("source_url") or record.get("Source URL") or "").strip()
+        platform = str(record.get("source_platform") or record.get("Source platform") or "").casefold()
+        if title.casefold() not in generic or not url or platform == "linkedin" or attempted >= max_attempts:
+            continue
+        attempted += 1
+        try:
+            collected = collect_document(url, raw_dir)
+            page_title = str(collected.get("page_title") or "").strip()
+            ignored = generic | {"linkedin", "facebook", "instagram", "sign in", "log in", "login", "access denied"}
+            if page_title and page_title.casefold() not in ignored and len(page_title) > 5:
+                record["source_title"] = page_title
+                record.pop("Source title", None)
+                updated = True
+        except Exception as exc:
+            logger.info("Legacy source title backfill skipped for %s (%s)", url, type(exc).__name__)
+    return records, updated
 
 
 def run_research(mode="manufacturing", country_searched=None, max_sources_per_industry=5,
@@ -125,6 +150,9 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
                     continue
     source_history_file = source_history_path or "data/source_history.jsonl"
     source_history_records = update_source_history(source_rows, source_history_file, historical_findings=cumulative_history)
+    source_history_records, title_backfill_changed = _backfill_legacy_source_titles(source_history_records, raw_dir)
+    if title_backfill_changed:
+        save_source_history(source_history_records, source_history_file)
     weekly_trends = analyze_weekly_trends(cumulative_history, current_week=history["week_start"])
     opportunity_changes = analyze_opportunity_changes(
         cumulative_history, current_week=history["week_start"], classifier=_opportunity

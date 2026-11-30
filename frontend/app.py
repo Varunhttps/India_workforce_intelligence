@@ -83,9 +83,7 @@ def _display_dates(frame, columns):
     frame = frame.copy()
     for column in columns:
         if column in frame.columns:
-            parsed = pd.to_datetime(frame[column], errors="coerce", format="%Y-%m-%d")
-            parsed = parsed.fillna(pd.to_datetime(frame[column], errors="coerce", format="%d-%m-%Y"))
-            parsed = parsed.fillna(pd.to_datetime(frame[column], errors="coerce", format="%d%m%Y"))
+            parsed = _parse_date_series(frame[column])
             frame[column] = parsed.dt.strftime("%d-%m-%Y").where(parsed.notna(), frame[column])
     return frame
 

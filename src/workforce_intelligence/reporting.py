@@ -23,7 +23,7 @@ def _format_date_columns(frame):
     frame = frame.copy()
     for column in frame.columns:
         key = str(column).strip().casefold().replace(" ", "_")
-        is_date_col = any(token in key for token in ("date", "first_seen", "last_seen", "latest_week", "week_start", "observation_weeks"))
+        is_date_col = any(token in key for token in ("date", "first_seen", "last_seen", "latest_week", "latest_evidence", "week_start", "observation_weeks"))
         if not is_date_col or key in {"weeks_seen", "weeks_observed"}:
             continue
         frame[column] = frame[column].apply(
