@@ -40,7 +40,7 @@ class FrontendSmokeTests(unittest.TestCase):
         demo = (root / "frontend" / "demo.py").read_text(encoding="utf-8")
         self.assertIn('strftime("%d-%m-%Y")', app)
         self.assertIn('_display_dates(frame, date_columns)', app)
-        self.assertIn('strftime("%d%m%Y")', demo)
+        self.assertIn('strftime("%d-%m-%Y")', demo)
         self.assertIn('_display_dates', demo)
         self.assertIn('"Industry", "Sub-industry", "Identified Problem"', app)
         self.assertIn('"Industry", "Sub-industry", "Identified Problem"', demo)
