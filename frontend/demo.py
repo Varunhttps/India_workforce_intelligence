@@ -96,42 +96,6 @@ if not industry_counts.empty:
 else:
     st.info("Industry rankings will appear when findings are available.")
 
-st.subheader("Most Critical Workforce Planning Challenges")
-problem_counts = df["Identified Problem"].dropna().value_counts().head(10)
-if not problem_counts.empty:
-    critical_chart_data = problem_counts.rename_axis("Challenge").reset_index(name="Findings")
-    render_labeled_horizontal_bars(
-        critical_chart_data, "Challenge", "Findings",
-        "Finding count", height=320
-    )
-    st.caption("Counts represent records in the snapshot—not independently verified severity.")
-else:
-    st.info("Workforce challenge rankings will appear when findings are available.")
-
-st.subheader("Workforce Planning Challenges - Top 10")
-emerging_chart_data, emerging_caption = build_emerging_challenge_chart_data(
-    df.to_dict("records"), top_n=10
-)
-if emerging_chart_data:
-    emerging_frame = pd.DataFrame(emerging_chart_data)
-    sort_order = alt.EncodingSortField(field="Rank score", order="descending")
-    max_value = max(1, int(emerging_frame["Weekly observations"].max()))
-    scale = alt.Scale(domain=[0, max_value * 1.25])
-    bars = alt.Chart(emerging_frame).mark_bar().encode(
-        x=alt.X("Weekly observations:Q", title="Weekly observations in recent period", scale=scale),
-        y=alt.Y("Challenge:N", sort=sort_order, title=None),
-        tooltip=["Challenge:N", "Weekly observations:Q", "Change:Q"],
-    )
-    labels = alt.Chart(emerging_frame).mark_text(align="left", dx=5).encode(
-        x=alt.X("Weekly observations:Q", scale=scale),
-        y=alt.Y("Challenge:N", sort=sort_order),
-        text="Label:N",
-    )
-    st.altair_chart((bars + labels).properties(height=max(320, 34 * len(emerging_frame))), use_container_width=True)
-    st.caption(emerging_caption + " · Labels show counts and change when a comparison is possible.")
-else:
-    st.info("Emerging workforce challenges will appear when findings are available.")
-
 st.subheader("Emerging skills and workforce signals")
 skill_inputs = [{
     "problem_type": row["Identified Problem"], "description": row["Problem Description"],
