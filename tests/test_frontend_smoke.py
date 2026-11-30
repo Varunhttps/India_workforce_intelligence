@@ -81,7 +81,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertEqual(result["Occurrences"], 3)
 
     def test_offline_demo_keeps_top10_problem_chart_horizontal_and_removes_emerging_challenge_chart(self):
-        demo_path = Path(__file__).resolve().parents[1 / "frontend" / "demo.py"
+        demo_path = Path(__file__).resolve().parents[1] / "frontend" / "demo.py"
         source = demo_path.read_text(encoding="utf-8")
         self.assertIn('st.subheader("Top 5 Industries Facing Workforce Planning Challenges")', source)
         self.assertIn('st.subheader("Top 10 Workforce Problems")', source)
