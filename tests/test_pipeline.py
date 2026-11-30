@@ -119,5 +119,29 @@ class PipelineTests(unittest.TestCase):
             self.assertEqual(row["Relevance status"], "Relevant — workforce findings extracted")
             workbook.close()
 
+    @patch("workforce_intelligence.pipeline.collect_document")
+    @patch("workforce_intelligence.pipeline.discover_sources")
+    def test_publication_date_falls_back_to_collected_metadata(self, discover, collect):
+        class NoDateExtractor:
+            def extract(self, text, source):
+                return [{"problem_type": "Labour shortage", "description": "Unfilled production roles.",
+                         "country": None, "region": None, "publication_date": None}]
+        with tempfile.TemporaryDirectory() as tmp:
+            document = Path(tmp) / "source.txt"
+            document.write_text("Source text for a test report.", encoding="utf-8")
+            discover.return_value = [{
+                "title": "Manufacturing workforce report", "url": "https://example.org/report",
+                "industry": "Manufacturing", "source_platform": "Web",
+                "search_published_date": None,
+            }]
+            collect.return_value = {"local_path": str(document), "publication_date": "2026-11-24"}
+            result = run_research(
+                output_dir=tmp, extractor=NoDateExtractor(),
+                history_path=str(Path(tmp) / "history.jsonl"),
+                source_history_path=str(Path(tmp) / "sources.jsonl"),
+            )
+            self.assertEqual(result["findings"][0]["publication_date"], "2026-11-24")
+            self.assertEqual(result["sources"][0]["Publication date"], "2026-11-24")
+
 if __name__ == "__main__":
     unittest.main()
