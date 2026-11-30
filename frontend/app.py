@@ -248,7 +248,22 @@ else:
         st.dataframe(skill_frame[display_skill_columns], use_container_width=True, hide_index=True)
     else:
         st.info("Skill signals will appear when published findings match skill-cluster keywords.")
-    st.subheader("Manager Action & Opportunity Intelligence")
+    st.subheader("Top 10 Workforce Problems")
+problem_counts = (
+    findings.dropna(subset=["Identified Problem"])
+    .groupby("Identified Problem").size()
+    .sort_values(ascending=False).head(10)
+)
+if not problem_counts.empty:
+    problem_chart_data = problem_counts.rename_axis("Workforce Problem").reset_index(name="Finding Count")
+    render_labeled_horizontal_bars(
+        problem_chart_data, "Workforce Problem", "Finding Count",
+        "Number of findings", height=340
+)
+else:
+    st.info("Top problem rankings will appear when findings are available.")
+
+st.subheader("Manager Action & Opportunity Intelligence")
     st.caption("Ranked investigation suggestions from research evidence. Scores measure research coverage and recency—not verified workforce severity.")
     manager_rows = recommend_manager_actions(findings, trends if "trends" in locals() else pd.DataFrame())
     if manager_rows:
