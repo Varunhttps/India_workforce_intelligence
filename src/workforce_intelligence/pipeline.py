@@ -75,6 +75,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
     for source_index, source in enumerate(sources):
         source_row = {
             "Source title": source.get("title"), "Source URL": source.get("url"), "Source platform": source.get("source_platform", "Web"),
+            "Publisher / Author": None,
             "Candidate source class (domain heuristic)": source.get("source_class", "Other / unclassified"),
             "Industry searched": source.get("industry"), "Country searched": source.get("country_searched"),
             "Actual geographic scope": None, "Region": None,
@@ -94,6 +95,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             if extracted_title and extracted_title.casefold() not in generic_page_titles and len(extracted_title) > 5:
                 source["title"] = extracted_title
                 source_row["Source title"] = extracted_title
+            source_row["Publisher / Author"] = collected.get("publisher_author")
             source_publication_date = collected.get("publication_date") or source.get("search_published_date")
             if source_publication_date:
                 source["publication_date"] = source_publication_date
