@@ -20,8 +20,17 @@ def finding_key(row):
 
 
 def week_start(value):
-    """Return the ISO Monday date for an ISO YYYY-MM-DD date."""
-    day = date.fromisoformat(str(value)[:10])
+    """Return ISO Monday for supported input dates (ISO, DD-MM-YYYY, compact, slash)."""
+    text = str(value).strip()
+    day = None
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d"):
+        try:
+            day = datetime.strptime(text[:10] if fmt == "%Y-%m-%d" else text, fmt).date()
+            break
+        except ValueError:
+            continue
+    if day is None:
+        day = date.fromisoformat(text[:10])
     return (day - timedelta(days=day.weekday())).isoformat()
 
 

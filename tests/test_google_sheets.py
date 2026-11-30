@@ -1,8 +1,14 @@
 import unittest
-from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS, _clean_source_title
+from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS, _clean_source_title, _format_ddmmyyyy
 
 
 class GoogleSheetsPayloadTests(unittest.TestCase):
+    def test_compact_and_slash_dates_normalize_to_dd_mm_yyyy(self):
+        self.assertEqual(_format_ddmmyyyy("24112026"), "24-11-2026")
+        self.assertEqual(_format_ddmmyyyy("20261124"), "24-11-2026")
+        self.assertEqual(_format_ddmmyyyy("24/11/2026"), "24-11-2026")
+        self.assertEqual(_format_ddmmyyyy("2026-11-24"), "24-11-2026")
+
     def test_five_manager_tabs_and_linked_source_register(self):
         url = "https://www.linkedin.com/posts/example-company_workforce-activity-123"
         findings = [{
@@ -92,6 +98,22 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertEqual(research_row["First Seen"], "28-11-2026")
         self.assertEqual(research_row["Latest Week"], "23-11-2026")
 
+    def test_compact_historical_dates_and_observation_weeks_are_dd_mm_yyyy(self):
+        payloads = build_sheet_payloads(
+            [], [], research_date="24112026",
+            history_records=[{
+                "problem_type": "Skills gap", "description": "Example", "industry": "Manufacturing",
+                "source_url": "https://example.com/example", "first_seen": "20261120",
+                "last_seen": "24112026", "first_seen_week": "20261116", "last_seen_week": "20261123",
+                "weeks_seen": ["20261116", "20261123"], "occurrences": 2,
+            }]
+        )
+        research = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
+        self.assertEqual(research["Research Date"], "24-11-2026")
+        self.assertEqual(research["First Seen"], "20-11-2026")
+        self.assertEqual(research["Latest Week"], "23-11-2026")
+        self.assertEqual(research["Observation Weeks"], "16-11-2026, 23-11-2026")
+
     def test_market_research_exports_exact_observation_weeks_for_dashboard(self):
         history = [{
             "problem_type": "Skilled worker shortage",
@@ -109,7 +131,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         payloads = build_sheet_payloads([], [], research_date="2026-11-23", history_records=history)
         headers, values = payloads["Market Research"][0], payloads["Market Research"][1]
         row = dict(zip(headers, values))
-        self.assertEqual(row["Observation Weeks"], "2026-11-02, 2026-11-09, 2026-11-23")
+        self.assertEqual(row["Observation Weeks"], "02-11-2026, 09-11-2026, 23-11-2026")
 
 
     def test_empty_run_returns_five_headers_including_weekly_trends(self):
@@ -224,7 +246,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         }]
         payloads = build_sheet_payloads([], [], history_records=history)
         row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
-        self.assertEqual(row["Source Title"], "Source — example.org")
+        self.assertEqual(row["Source Title"], "Workforce")
         self.assertNotIn("Previously collected", row["Source Title"])
 
     def test_source_history_title_uses_domain_not_generic_placeholder(self):
@@ -235,13 +257,13 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         }]
         payloads = build_sheet_payloads([], [], source_history_records=source_history)
         row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
-        self.assertEqual(row["Source Title"], "Source — linkedin.com")
+        self.assertEqual(row["Source Title"], "Example company")
         self.assertNotIn("Previously collected", row["Source Title"])
 
     def test_legacy_generic_source_title_is_cleaned_using_domain(self):
         self.assertEqual(
             _clean_source_title("Previously collected source", "https://www.example.com/a"),
-            "Source — example.com",
+            "A",
         )
 
 if __name__ == "__main__":

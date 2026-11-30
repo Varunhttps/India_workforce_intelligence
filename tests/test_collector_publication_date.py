@@ -1,8 +1,14 @@
 import unittest
-from workforce_intelligence.collector import _extract_publication_date
+from workforce_intelligence.collector import _extract_publication_date, _extract_page_title
 
 
 class PublicationDateExtractionTests(unittest.TestCase):
+    def test_extracts_article_title_from_open_graph_then_html_title(self):
+        og_html = b'<html><head><meta property="og:title" content="Actual workforce report title"></head></html>'
+        fallback_html = b'<html><head><title>Actual HTML page title</title></head></html>'
+        self.assertEqual(_extract_page_title(og_html), "Actual workforce report title")
+        self.assertEqual(_extract_page_title(fallback_html), "Actual HTML page title")
+
     def test_extracts_article_meta_published_date(self):
         html = b'<html><head><meta property="article:published_time" content="2026-11-24T08:30:00Z"></head><body>Article</body></html>'
         self.assertEqual(_extract_publication_date(html), "2026-11-24")

@@ -13,12 +13,13 @@ from frontend.demo_data import load_demo_findings
 
 def _parse_date_series(series):
     parsed = pd.to_datetime(series, errors="coerce", format="%Y-%m-%d")
-    parsed = parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d-%m-%Y"))
-    return parsed.fillna(pd.to_datetime(series, errors="coerce", format="%d%m%Y"))
+    for fmt in ("%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d"):
+        parsed = parsed.fillna(pd.to_datetime(series, errors="coerce", format=fmt))
+    return parsed
 
 
 def _display_dates(frame, columns):
-    """Format display-only date fields as DDMMYYYY."""
+    """Format display-only date fields as DD-MM-YYYY."""
     frame = frame.copy()
     for column in columns:
         if column in frame.columns:
