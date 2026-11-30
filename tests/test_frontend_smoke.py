@@ -78,7 +78,7 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertEqual(result["Weeks Seen"], 2)
         self.assertEqual(result["Occurrences"], 3)
 
-    def test_offline_demo_shows_challenge_sections_in_requested_order_and_removes_country_chart(self):
+    def test_offline_demo_shows_industry_chart_and_removes_challenge_chart(self):
         demo_path = Path(__file__).resolve().parents[1] / "frontend" / "demo.py"
         source = demo_path.read_text(encoding="utf-8")
         self.assertIn('st.subheader("Top 5 Industries Facing Workforce Planning Challenges")', source)
@@ -89,8 +89,8 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn("render_labeled_horizontal_bars", source)
         self.assertIn('mark_text(align="left", dx=5)', source)
         self.assertIn('alt.EncodingSortField(field=value, order="descending")', source)
-        self.assertIn('alt.EncodingSortField(field="Rank score", order="descending")', source)
-        self.assertIn("Weekly observations in recent period", source)
+        self.assertNotIn('alt.EncodingSortField(field="Rank score", order="descending")', source)
+        self.assertNotIn("Weekly observations in recent period", source)
         self.assertIn('"Signal Pattern"', source)
 
     def test_emerging_challenges_show_counts_without_fake_delta_for_one_month(self):
@@ -141,16 +141,14 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertEqual(rows[0]["Label"], "4 (Δ +2)")
         self.assertIn("latest two months", caption)
 
-    def test_dashboard_emerging_chart_is_ranked_top_ten_with_labels(self):
+    def test_dashboard_removed_emerging_challenge_chart_after_frontend_cleanup(self):
         app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
         source = app_path.read_text(encoding="utf-8")
-        self.assertIn('}).head(10).reset_index(drop=True)', source)
-        self.assertIn('chart_data["Rank"] = range(1, len(chart_data) + 1)', source)
-        self.assertIn('"Display Challenge"', source)
-        self.assertIn('field="Rank", order="ascending"', source)
-        self.assertIn('mark_bar(size=22, cornerRadiusEnd=4)', source)
-        self.assertIn('mark_text(align="left", dx=6, fontWeight="bold")', source)
-        self.assertIn('text="Label:N"', source)
+        self.assertIn('st.subheader("Top 5 Industries Facing Workforce Planning Challenges")', source)
+        self.assertIn("st.bar_chart(industry_counts, height=300)", source)
+        self.assertNotIn('st.subheader("Workforce Planning Challenges - Top 10")', source)
+        self.assertNotIn("build_emerging_challenge_chart_data", source)
+        self.assertNotIn('"Display Challenge"', source)
 
     def test_streamlit_minimum_version_supports_auth_api(self):
         requirements_path = Path(__file__).resolve().parents[1] / "requirements.txt"
@@ -177,28 +175,27 @@ class FrontendSmokeTests(unittest.TestCase):
         self.assertIn('pd.to_numeric(trends["Weeks Seen"]', source)
         self.assertIn('LOAD_SHEET_NAMES = [*SHEET_NAMES, "Weekly Trends"]', source)
 
-    def test_dashboard_prioritizes_requested_workforce_challenge_sections_and_removes_country_signals(self):
-        app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
+    def test_dashboard_prioritizes_industry_and_skills_sections_after_chart_cleanup(self):
+        app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py
         source = app_path.read_text(encoding="utf-8")
         self.assertIn('st.subheader("Top 5 Industries Facing Workforce Planning Challenges")', source)
+        self.assertIn("st.bar_chart(industry_counts, height=300)", source)
         self.assertNotIn('st.subheader("Most Critical Workforce Planning Challenges")', source)
         self.assertNotIn('st.subheader("Workforce Planning Challenges - Top 10")', source)
         self.assertNotIn("Global workforce signals · Weekly trend intelligence · Staffing & enterprise planning opportunities", source)
         self.assertNotIn('st.subheader("Global Workforce Signals")', source)
         self.assertNotIn("summarize_country_coverage", source)
         self.assertNotIn("Ranked horizontal bar chart", source)
-        self.assertIn("import altair as alt", source)
-        self.assertIn("mark_bar(size=22, cornerRadiusEnd=4)", source)
-        self.assertIn('mark_text(align="left", dx=6, fontWeight="bold")', source)
-        self.assertIn('"Recent findings"', source)
+        self.assertNotIn("mark_bar(size=22, cornerRadiusEnd=4)", source)
+        self.assertNotIn('mark_text(align="left", dx=6, fontWeight="bold")', source)
         self.assertIn('"Signal Pattern"', source)
-        self.assertIn('"Change"', source)
-        self.assertIn("st.altair_chart", source)
-        self.assertIn("Display Challenge", source)
-        self.assertIn('field="Rank", order="ascending"', source)
-        self.assertIn("has_comparison = False", source)
-        self.assertIn("only one month available; ranked by counts", source)
-        self.assertIn("Bar labels show counts only.", source)
+        self.assertNotIn('"Change"', source)
+        self.assertNotIn("st.altair_chart", source)
+        self.assertNotIn("Display Challenge", source)
+        self.assertNotIn('field="Rank", order="ascending"', source)
+        self.assertNotIn("has_comparison = False", source)
+        self.assertNotIn("only one month available; ranked by counts", source)
+        self.assertNotIn("Bar labels show counts only.", source)
         self.assertNotIn('st.subheader("Opportunity Priorities")', source)
 
     def test_dashboard_hides_weekly_trends_tab_but_keeps_data_for_logic(self):
