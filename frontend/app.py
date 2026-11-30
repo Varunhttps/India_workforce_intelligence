@@ -331,7 +331,8 @@ else:
         manager_metrics[1].metric("Validate now", int((manager_frame["Priority"] == "Act / validate now").sum()))
         manager_metrics[2].metric("Investigate next", int((manager_frame["Priority"] == "Investigate next").sum()))
         st.bar_chart(top_manager.set_index("Workforce Problem")["Rank Score"], height=300)
-        st.dataframe(manager_frame[["Rank Score", "Industry", "Workforce Problem", "Manager Action", "Source Count", "Country Count", "Latest Evidence", "Weekly Momentum"]], use_container_width=True, hide_index=True)
+        manager_display = _display_dates(manager_frame[["Rank Score", "Industry", "Workforce Problem", "Manager Action", "Source Count", "Country Count", "Latest Evidence", "Weekly Momentum"]], ["Latest Evidence"])
+        st.dataframe(manager_display, use_container_width=True, hide_index=True)
         for _, manager_action in manager_frame.head(10).iterrows():
             with st.expander(f"{manager_action['Priority']} · {manager_action['Industry']} · {manager_action['Workforce Problem']}"):
                 st.write("**Recommended next step:** " + str(manager_action["Recommended Next Step"]))
@@ -363,7 +364,7 @@ else:
                 frame = frame.drop(columns=["Workforce Planning Area"], errors="ignore")
             hide_display_only = ["First Seen", "Latest Week", "Observation Weeks", "Priority"]
             frame = frame.drop(columns=[col for col in hide_display_only if col in frame.columns], errors="ignore")
-            date_columns = ["Publication Date", "Access Date", "Research Date", "Latest Evidence Date", "Last Updated"]
+            date_columns = ["Publication Date", "Access Date", "Research Date", "Latest Evidence Date", "Last Updated", "First Seen", "Latest Week", "Last Seen", "Latest Evidence"]
             frame = _display_dates(frame, date_columns)
             st.dataframe(frame, use_container_width=True, hide_index=True)
     st.link_button("Open full Google Spreadsheet", sheet_url)
