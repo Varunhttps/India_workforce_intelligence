@@ -58,6 +58,7 @@ def load_demo_findings(path=HISTORY_PATH):
             )
             records.append({
                 "Industry": item.get("industry") or "Uncategorized",
+                "Sub-industry": item.get("sub_industry") or "",
                 "Identified Problem": item.get("problem_type") or "Unclassified",
                 "Problem Description": item.get("description") or "",
                 "Country": item.get("country") or "Not specified",
