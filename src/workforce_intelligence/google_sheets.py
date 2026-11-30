@@ -550,6 +550,15 @@ def publish_to_google_sheets(findings, sources, spreadsheet_id=None, service_acc
         worksheet.resize(rows=max(len(values), 1), cols=max(len(values[0]), 1))
         worksheet.update(range_name="A1", values=values)
         worksheet.freeze(rows=1)
+        date_headers = {"Publication Date", "Publication date", "Search result date", "Access Date",
+                        "Research Date", "First Seen", "Latest Week", "Latest Evidence Date",
+                        "Last Updated", "Latest Evidence"}
+        for column_index, header in enumerate(values[0], start=1):
+            if str(header).strip() in date_headers:
+                column_letter = gspread.utils.rowcol_to_a1(1, column_index).rstrip("1")
+                worksheet.format(f"{column_letter}:{column_letter}", {
+                    "numberFormat": {"type": "DATE", "pattern": "dd-mm-yyyy"}
+                })
         if title == "Weekly Trends":
             worksheet.format("E:E", {"numberFormat": {"type": "NUMBER", "pattern": "0"}})
             worksheet.hide()
