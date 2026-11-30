@@ -81,13 +81,9 @@ class FrontendSmokeTests(unittest.TestCase):
     def test_offline_demo_shows_challenge_sections_in_requested_order_and_removes_country_chart(self):
         demo_path = Path(__file__).resolve().parents[1] / "frontend" / "demo.py"
         source = demo_path.read_text(encoding="utf-8")
-        sections = [
-            'st.subheader("Top 5 Industries Facing Workforce Planning Challenges")',
-            'st.subheader("Most Critical Workforce Planning Challenges")',
-            'st.subheader("Workforce Planning Challenges - Top 10")',
-        ]
-        positions = [source.index(section) for section in sections]
-        self.assertEqual(positions, sorted(positions))
+        self.assertIn('st.subheader("Top 5 Industries Facing Workforce Planning Challenges")', source)
+        self.assertNotIn('st.subheader("Most Critical Workforce Planning Challenges")', source)
+        self.assertNotIn('st.subheader("Workforce Planning Challenges - Top 10")', source)
         self.assertNotIn('st.subheader("Country coverage")', source)
         self.assertNotIn("summarize_country_coverage", source)
         self.assertIn("render_labeled_horizontal_bars", source)
@@ -184,13 +180,9 @@ class FrontendSmokeTests(unittest.TestCase):
     def test_dashboard_prioritizes_requested_workforce_challenge_sections_and_removes_country_signals(self):
         app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
         source = app_path.read_text(encoding="utf-8")
-        sections = [
-            'st.subheader("Top 5 Industries Facing Workforce Planning Challenges")',
-            'st.subheader("Most Critical Workforce Planning Challenges")',
-            'st.subheader("Workforce Planning Challenges - Top 10")',
-        ]
-        positions = [source.index(section) for section in sections]
-        self.assertEqual(positions, sorted(positions))
+        self.assertIn('st.subheader("Top 5 Industries Facing Workforce Planning Challenges")', source)
+        self.assertNotIn('st.subheader("Most Critical Workforce Planning Challenges")', source)
+        self.assertNotIn('st.subheader("Workforce Planning Challenges - Top 10")', source)
         self.assertNotIn("Global workforce signals · Weekly trend intelligence · Staffing & enterprise planning opportunities", source)
         self.assertNotIn('st.subheader("Global Workforce Signals")', source)
         self.assertNotIn("summarize_country_coverage", source)
