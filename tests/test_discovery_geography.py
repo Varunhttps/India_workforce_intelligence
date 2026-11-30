@@ -3,21 +3,24 @@ from workforce_intelligence.discovery import discover_sources, make_query, _vali
 
 
 class FakeResponse:
-    def __init__(self, url, kind, index):
-        self.url = url
+    def __init__(self, index, kind):
+        self.index = index
         self.kind = kind
         self.status_code = 200
-        self.content = b"""<?xml version="1.0"?><rss><channel><item>
-        <title>Workforce report</title><link>https://publisher.example/report{index}</link>
-        <pubDate>Mon, 01 Oct 2026 00:00:00 GMT</pubDate>
-        <source url="https://publisher.example">Publisher</source></item></channel></rss>"""
+        self.content = (
+            f'<rss><channel><item><title>Workforce report</title>'
+            f'<link>https://publisher.example/report{index}</link>'
+            f'<pubDate>Mon, 01 Oct 2026 00:00:00 GMT</pubDate>'
+            f'<source url="https://publisher.example">Publisher</source>'
+            f'</item></channel></rss>'
+        ).encode()
 
     def raise_for_status(self):
         return None
 
     def json(self):
         return {"articles": [{
-            "url": "https://gdelt.example/report",
+            "url": f"https://gdelt.example/report{self.index}",
             "title": "Workforce report",
             "domain": "gdelt.example",
             "seendate": "20261001T000000Z",
@@ -30,7 +33,8 @@ class FakeSession:
 
     def get(self, url, params, timeout):
         self.calls.append((url, params))
-        return FakeResponse(url, "rss" if "news.google.com" in url else "gdelt")
+        index = len(self.calls)
+        return FakeResponse(index, "rss" if "news.google.com" in url else "gdelt")
 
 
 class MultiCountryDiscoveryTests(unittest.TestCase):
