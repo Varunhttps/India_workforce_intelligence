@@ -196,7 +196,7 @@ def _extract_publisher_author(html_bytes):
             return ", ".join(names) if names else None
         if not isinstance(value, str):
             return None
-        value = re.sub(r"\\s+", " ", value).strip()
+        value = re.sub(r"\s+", " ", value).strip()
         if not value or len(value) > 250 or value.casefold() in generic:
             return None
         if value.startswith(("http://", "https://")):
