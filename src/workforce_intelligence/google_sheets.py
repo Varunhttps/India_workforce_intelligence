@@ -6,6 +6,7 @@ import json
 import os
 from datetime import date
 from typing import Any
+from urllib.parse import urlparse
 
 import gspread
 
@@ -53,6 +54,17 @@ def _format_ddmmyyyy(value: Any) -> Any:
     except (TypeError, ValueError):
         return value
 
+
+
+def _fallback_source_title(url: str) -> str:
+    """Use a readable domain-based title instead of a generic historical placeholder."""
+    try:
+        host = (urlparse(str(url)).hostname or "").lower()
+        if host:
+            return f"Source — {host.removeprefix('www.')}"
+    except ValueError:
+        pass
+    return "Source — title unavailable"
 
 
 def _stable_id(prefix: str, value: str) -> str:
@@ -282,7 +294,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         url = old.get("source_url")
         if url and url not in known_urls:
             sources.append({
-                "Source title": old.get("source_name") or "Previously collected source",
+                "Source title": old.get("source_name") or _fallback_source_title(url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
                 "Industry searched": old.get("industry"), "Publication date": "",
                 "Relevance status": "Historical finding",
@@ -292,7 +304,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         url = old.get("source_url") or old.get("Source URL")
         if url and url not in known_urls:
             sources.append({
-                "Source title": old.get("source_title") or old.get("Source title") or "Previously collected source",
+                "Source title": old.get("source_title") or old.get("Source title") or _fallback_source_title(url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
                 "Industry searched": old.get("industry"), "Publication date": old.get("publication_date") or "",
                 "Access Date": old.get("first_found_date") or "",
