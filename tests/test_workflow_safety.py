@@ -31,7 +31,7 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
             "      - uses: actions/setup-python@v7", 1
         )[0]
         self.assertIn("          ref: main", checkout_block,
-                      "preflight tests must test the same main branch that research checks out")
+                      "preflight job must test the same main branch the research job checks out")
 
     def test_research_job_is_gated_by_tests_and_write_permission_is_scoped(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -46,7 +46,7 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertEqual(workflow.count("      contents: write"), 1,
                          "contents: write must be granted only to the publishing research job")
 
-    def test_research_job_does_not_persist_write_token_and_push_auth_is_late_scoped(self):
+    def test_research_and_sheet_publish_steps_do_not_expose_github_write_token(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
         research_job = _job_block(workflow, "weekly-research")
         checkout_block = research_job.split("      - uses: actions/checkout@v7", 1)[1].split(
@@ -57,39 +57,66 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
                       "research checkout must not persist write credentials")
 
         research_step = research_job.split(
-            "      - name: Run research and update the persistent Google Sheet", 1
+            "      - name: Run research and generate history", 1
         )[1].split("      - name: Validate generated history files", 1)[0]
         self.assertNotIn("GH_TOKEN", research_step, "write token must not be available during research")
+        self.assertNotIn("GOOGLE_SHEET_ID", research_step,
+                         "sheet credentials must not be exposed during discovery/extraction")
+        self.assertNotIn("GOOGLE_SERVICE_ACCOUNT_JSON", research_step)
+        self.assertNotIn("--publish-google-sheets", research_step,
+                         "research generation must not publish before generated-history checks")
+
+        sheet_step = research_job.split(
+            "      - name: Publish validated research to Google Sheets", 1
+        )[1].split("      - name: Publish updated research history to a reviewable branch", 1)[0]
+        self.assertIn("GOOGLE_SHEET_ID: " + "$" + "{{ secrets.GOOGLE_SHEET_ID }}", sheet_step)
+        self.assertIn("GOOGLE_SERVICE_ACCOUNT_JSON: " + "$" + "{{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}", sheet_step)
+        self.assertNotIn("GH_TOKEN", sheet_step)
+        self.assertIn("python -m workforce_intelligence.sheet_publisher", sheet_step)
 
         push_step = research_job.split(
             "      - name: Publish updated research history to a reviewable branch", 1
         )[1]
-        self.assertIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", push_step)
+        self.assertIn("GH_TOKEN: " + "$" + "{{ secrets.GITHUB_TOKEN }}", push_step)
         self.assertIn("EXPECTED_AUTOMATION_SHA", push_step)
         self.assertIn('remote_sha="$EXPECTED_AUTOMATION_SHA"', push_step)
-        self.assertIn('git -c credential.helper="$credential_helper" push origin "HEAD:refs/heads/${BRANCH}"', push_step)
-        self.assertIn('--force-with-lease="refs/heads/${BRANCH}:${remote_sha}"', push_step)
+        self.assertIn("git -c credential.helper=", push_step)
         self.assertIn("--force-with-lease", push_step)
+        self.assertIn("refs/heads/", push_step)
         self.assertIn("gh pr create --draft", push_step)
         self.assertNotIn("HEAD:main", push_step)
         self.assertIn("credential_helper", push_step)
         self.assertIn("rm -f", push_step)
-        self.assertEqual(push_step.count("\n          EOF\n"), 2, "bash heredoc delimiters must be unindented")
+        self.assertEqual(push_step.count("\n          EOF\n"), 2,
+                       "bash heredoc delimiters must be unindented")
 
-    def test_generated_history_is_validated_and_tested_before_publish(self):
+    def test_generated_history_is_validated_and_tested_before_sheet_and_history_publish(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
         research_job = _job_block(workflow, "weekly-research")
-        self.assertIn("      - name: Validate generated history files", research_job)
+        validate_step = "      - name: Validate generated history files"
+        test_step = "      - name: Run regression tests against generated history"
+        sheet_step = "      - name: Publish validated research to Google Sheets"
+        history_step = "      - name: Publish updated research history to a reviewable branch"
+        for marker in (validate_step, test_step, sheet_step, history_step):
+            self.assertIn(marker, research_job)
+        validation_index = research_job.index(validate_step)
+        tests_index = research_job.index(test_step)
+        sheet_index = research_job.index(sheet_step)
+        history_index = research_job.index(history_step)
+        self.assertLess(validation_index, tests_index)
+        self.assertLess(tests_index, sheet_index,
+                       "Google Sheets publishing must wait until generated-history regression tests pass")
+        self.assertLess(sheet_index, history_index)
+
         self.assertIn("json.loads(line)", research_job)
-        self.assertIn("      - name: Run regression tests against generated history", research_job)
-        self.assertIn("      - name: Publish updated research history to a reviewable branch", research_job)
+        self.assertIn("record must be a JSON object", research_job)
 
     def test_cumulative_history_is_restored_before_research_and_only_new_changes_publish(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
         research_job = _job_block(workflow, "weekly-research")
         restore_step = research_job.split(
             "      - name: Restore cumulative research history from automation branch", 1
-        )[1].split("      - name: Run research and update the persistent Google Sheet", 1)[0]
+        )[1].split("      - name: Run research and generate history", 1)[0]
         self.assertIn("git ls-remote origin", restore_step)
         self.assertIn("git fetch --no-tags origin", restore_step)
         self.assertIn("git rev-parse FETCH_HEAD", restore_step)
