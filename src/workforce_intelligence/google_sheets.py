@@ -69,7 +69,7 @@ def _fallback_source_title(url: str) -> str:
         path = unquote(parsed.path.strip("/"))
         if path:
             slug = path.split("/")[-1]
-            slug = re.sub(r"\\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
+            slug = re.sub(r"\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
             slug = re.sub(r"[-_]+", " ", slug)
             slug = re.sub(r"\b\d{3,}\b", "", slug)
             slug = re.sub(r"\s+", " ", slug).strip()
