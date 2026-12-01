@@ -52,6 +52,12 @@ def _valid_candidate_url(url):
     return parsed.scheme in {"http", "https"} and bool(parsed.netloc) and not parsed.username and not parsed.password
 
 
+def _is_google_news_wrapper(url):
+    """Google News RSS links are aggregator wrappers, not publisher article URLs."""
+    host = (urlparse((url or "").strip()).hostname or "").lower().removeprefix("www.")
+    return host == "news.google.com" or host.endswith(".news.google.com"
+
+
 def _gdeltdiscover(client, industry, country, max_results, timeout, time_range="week"):
     query = make_query(industry, country)
     timespan = GDELT_TIMESPANS.get(time_range, "1w")
@@ -98,7 +104,7 @@ def _google_rss_discover(client, industry, country, max_results, timeout):
     candidates = []
     for item in root.findall("./channel/item")[:max_results]:
         url = (item.findtext("link") or "").strip()
-        if not _valid_candidate_url(url):
+        if not _valid_candidate_url(url) or _is_google_news_wrapper(url):
             continue
         parsed = urlparse(url)
         title = (item.findtext("title") or "").strip()
