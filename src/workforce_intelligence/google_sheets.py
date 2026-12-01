@@ -71,8 +71,8 @@ def _fallback_source_title(url: str) -> str:
             slug = path.split("/")[-1]
             slug = re.sub(r"\\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
             slug = re.sub(r"[-_]+", " ", slug)
-            slug = re.sub(r"\\b\\d{3,}\\b", "", slug)
-            slug = re.sub(r"\\s+", " ", slug).strip()
+            slug = re.sub(r"\b\d{3,}\b", "", slug)
+            slug = re.sub(r"\s+", " ", slug).strip()
             if slug and slug.casefold() not in {"post", "posts", "pulse", "article"} and not _looks_like_opaque_title(slug):
                 return slug[:1].upper() + slug[1:]
         host = (parsed.hostname or "").lower().removeprefix("www.")
