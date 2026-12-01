@@ -4,7 +4,7 @@ from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEA
 
 class GoogleSheetsPayloadTests(unittest.TestCase):
     def test_source_titles_are_decoded_and_opaque_ids_replaced(self):
-        self.assertEqual(_clean_source_title("%20SECP%20Report%20Indonesia%20Final", "https://example.com/report"), " SECP Report Indonesia Final")
+        self.assertEqual(_clean_source_title("%20SECP%20Report%20Indonesia%20Final", "https://example.com/report"), "SECP Report Indonesia Final")
         self.assertEqual(_clean_source_title("Df4bPrCh3p", "https://example.com/abc123"), "Article from example.com")
         self.assertEqual(_clean_source_title("Article from facebook.com", "https://facebook.com/posts/12345"), "Facebook post")
         self.assertEqual(_clean_source_title("Construction Labor Market Report: Q3 2026 | Amundson Group", "https://example.com/report"), "Construction Labor Market Report: Q3 2026 | Amundson Group")
