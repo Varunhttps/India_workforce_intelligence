@@ -4,7 +4,7 @@ import io
 from contextlib import redirect_stdout
 
 from workforce_intelligence.discovery import (
-    discover_sources, make_query, _valid_candidate_url,
+    discover_sources, make_query, _valid_candidate_url, _is_google_news_wrapper,
 )
 
 
@@ -148,6 +148,11 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
     def test_query_contains_industry_and_geography(self):
         self.assertIn('"Manufacturing"', make_query("Manufacturing", "India"))
         self.assertIn('"India"', make_query("Manufacturing", "India"))
+
+    def test_google_news_wrapper_urls_are_rejected(self):
+        self.assertTrue(_is_google_news_wrapper("https://news.google.com/rss/articles/example"))
+        self.assertTrue(_is_google_news_wrapper("https://www.news.google.com/rss/articles/example"))
+        self.assertFalse(_is_google_news_wrapper("https://publisher.example/article"))
 
     def test_candidate_urls_reject_non_http_and_credentials(self):
         self.assertTrue(_valid_candidate_url("https://example.com/article"))
