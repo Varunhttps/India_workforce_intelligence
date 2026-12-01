@@ -25,7 +25,7 @@ SHEET_HEADERS = {
     "Market Research": [
         "Research ID", "Source ID", "Industry", "Sub-industry",
         "Workforce Planning Area", "Identified Problem", "Problem Description",
-        "Research Date", "Country", "Region", "Source URL",
+        "Research Date", "Publication Date", "Country", "Region", "Source URL",
         "First Seen", "Latest Week", "Observation Weeks",
     ],
     "Market Insights & Trends": [
@@ -381,6 +381,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
             _format_ddmmyyyy(source.get("Access Date") or source_dates.get(url) or today), "",
         ])
 
+    publication_dates_by_url = {s.get("Source URL"): s.get("Publication date") for s in sources if s.get("Source URL") and s.get("Publication date")}
     finding_ids = {}
     research_ids_by_source_id = {}
     research_rows = []
@@ -405,6 +406,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
             rid, sid, _cell(row.get("industry")), _cell(row.get("sub_industry")),
             _cell(row.get("problem_type") or "Workforce planning"), _cell(row.get("problem_type")),
             _cell(row.get("description")), _format_ddmmyyyy(meta.get("last_seen") or today),
+            _format_ddmmyyyy(row.get("publication_date") or publication_dates_by_url.get(source_url)),
             _cell(row.get("country")), _cell(row.get("region")), _cell(row.get("source_url")),
             _format_ddmmyyyy(meta.get("first_seen")),
             _format_ddmmyyyy(meta.get("last_seen_week") or week_start(meta.get("last_seen") or today)),
