@@ -56,7 +56,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertNotIn("Weekly Status", research_row)
         self.assertTrue(research_row["First Seen"])
         self.assertNotIn("Business Impact", research_row)
-        self.assertNotIn("Publication Date", research_row)
+        self.assertIn("Publication Date", research_row)
         self.assertIn("First Seen", research_row)
         self.assertIn("Latest Week", research_row)
         self.assertNotIn("Last Seen", research_row)
@@ -95,6 +95,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertEqual(source_row["Access Date"], "28-11-2026")
         research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
         self.assertEqual(research_row["Research Date"], "28-11-2026")
+        self.assertEqual(research_row["Publication Date"], "20-11-2026")
         self.assertEqual(research_row["First Seen"], "28-11-2026")
         self.assertEqual(research_row["Latest Week"], "23-11-2026")
 
