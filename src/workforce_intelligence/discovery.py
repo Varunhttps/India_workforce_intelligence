@@ -55,7 +55,7 @@ def _valid_candidate_url(url):
 def _is_google_news_wrapper(url):
     """Google News RSS links are aggregator wrappers, not publisher article URLs."""
     host = (urlparse((url or "").strip()).hostname or "").lower().removeprefix("www.")
-    return host == "news.google.com" or host.endswith(".news.google.com"
+    return host == "news.google.com" or host.endswith(".news.google.com")
 
 
 def _gdeltdiscover(client, industry, country, max_results, timeout, time_range="week"):
