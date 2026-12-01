@@ -69,7 +69,7 @@ Available modes: `manufacturing`, `other_industries`, `all_industries`.
 
 ## Current limitations
 
-- GDELT and Google News RSS results are candidates, not endorsements or independently verified sources.
+- GDELT and Google News RSS results are candidates, not endorsements or independently verified sources. GDELT requests are paced to avoid exceeding its public request guidance; the RSS provider only fills remaining result slots.
 - Verbatim quote matching confirms that a supporting excerpt exists in the collected text; it does not prove that the model's full interpretation is correct.
 - Geography validation is conservative but still needs human review for ambiguous references and regional attribution.
 - History identifies recurring records using text, industry, country and source URL; it does not establish that a workforce problem has been resolved when it disappears from later searches.

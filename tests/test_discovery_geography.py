@@ -1,60 +1,149 @@
 import unittest
-from workforce_intelligence.discovery import discover_sources, make_query, _valid_candidate_url
+import requests
+import io
+from contextlib import redirect_stdout
+
+from workforce_intelligence.discovery import (
+    discover_sources, make_query, _valid_candidate_url,
+)
 
 
 class FakeResponse:
-    def __init__(self, index, kind):
+    def __init__(self, index, kind, status=200, articles=None):
         self.index = index
         self.kind = kind
-        self.status_code = 200
+        self.status_code = status
+        self.articles = articles if articles is not None else [{
+            "url": f"https://gdelt.example/report{index}",
+            "title": "Workforce report",
+            "domain": "gdelt.example",
+            "seendate": "20261001T000000Z",
+        }]
         self.content = (
-            f'<rss><channel><item><title>Workforce report</title>'
-            f'<link>https://publisher.example/report{index}</link>'
+            f'<rss><channel><item><title>RSS workforce report {index}</title>'
+            f'<link>https://publisher.example/rss-report{index}</link>'
             f'<pubDate>Mon, 01 Oct 2026 00:00:00 GMT</pubDate>'
+            f'<source url="https://publisher.example">Publisher</source>'
+            f'</item><item><title>RSS second report {index}</title>'
+            f'<link>https://publisher.example/rss-report{index}-second</link>'
+            f'<pubDate>Tue, 02 Oct 2026 00:00:00 GMT</pubDate>'
             f'<source url="https://publisher.example">Publisher</source>'
             f'</item></channel></rss>'
         ).encode()
 
     def raise_for_status(self):
-        return None
+        if self.status_code >= 400:
+            raise requests.HTTPError(
+                f"fake upstream HTTP {self.status_code}", response=self
+            )
 
     def json(self):
-        return {"articles": [{
-            "url": f"https://gdelt.example/report{self.index}",
-            "title": "Workforce report",
-            "domain": "gdelt.example",
-            "seendate": "20261001T000000Z",
-        }]}
+        return {"articles": self.articles}
 
 
 class FakeSession:
-    def __init__(self):
+    def __init__(self, gdelt_status=200, gdelt_articles=None, clock=None):
         self.calls = []
+        self.gdelt_status = gdelt_status
+        self.gdelt_articles = gdelt_articles
+        self.clock = clock or (lambda: 0)
 
     def get(self, url, params, timeout):
-        self.calls.append((url, params))
+        self.calls.append((url, params, self.clock()))
         index = len(self.calls)
-        return FakeResponse(index, "rss" if "news.google.com" in url else "gdelt")
+        if "gdeltproject" in url:
+            return FakeResponse(index, "gdelt", self.gdelt_status, self.gdelt_articles)
+        return FakeResponse(index, "rss")
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 0.0
+        self.sleeps = []
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
 
 
 class MultiCountryDiscoveryTests(unittest.TestCase):
     def test_comma_separated_countries_create_targeted_keyless_searches(self):
-        session = FakeSession()
+        clock = FakeClock()
+        session = FakeSession(clock=clock.monotonic)
         results = discover_sources(
             ["Manufacturing"], country="India, Germany",
-            max_results=1, session=session,
+            max_results=1, session=session, gdelt_request_interval=0,
+            clock=clock.monotonic, sleeper=clock.sleep,
         )
-        self.assertEqual(len(session.calls), 4)  # GDELT + RSS per geography
+        self.assertEqual(len(session.calls), 2)  # one GDELT call per geography; no RSS needed
         self.assertEqual({row["country_searched"] for row in results}, {"India", "Germany"})
-        gdelt_calls = [params for url, params in session.calls if "gdeltproject" in url]
+        gdelt_calls = [params for url, params, _ in session.calls if "gdeltproject" in url]
         self.assertEqual(len(gdelt_calls), 2)
-        self.assertTrue(all("India" in params["query"] or "Germany" in params["query"] for params in gdelt_calls))
+        self.assertTrue(all('"India"' in params["query"] or '"Germany"' in params["query"] for params in gdelt_calls))
 
-    def test_discovery_runs_without_api_key(self):
+    def test_discovery_runs_without_api_key_and_uses_correct_week_timespan(self):
         session = FakeSession()
-        results = discover_sources(["Manufacturing"], max_results=1, session=session)
+        results = discover_sources(["Manufacturing"], max_results=1, session=session, gdelt_request_interval=0)
         self.assertTrue(results)
+        self.assertEqual(len(session.calls), 1)
+        self.assertEqual(session.calls[0][1]["timespan"], "1w")
+
+    def test_gdelt_timespans_are_mapped_to_supported_values(self):
+        expected = {"day": "24h", "week": "1w", "month": "30d", "year": "3m"}
+        for requested, timespan in expected.items():
+            with self.subTest(requested=requested):
+                session = FakeSession()
+                discover_sources(
+                    ["Manufacturing"], max_results=1, session=session,
+                    time_range=requested, gdelt_request_interval=0,
+                )
+                self.assertEqual(session.calls[0][1]["timespan"], timespan)
+
+    def test_google_rss_only_fills_remaining_slots(self):
+        session = FakeSession(gdelt_articles=[{
+            "url": "https://gdelt.example/one", "title": "GDELT article",
+            "domain": "gdelt.example", "seendate": "20261001T000000Z",
+        }])
+        results = discover_sources(
+            ["Manufacturing"], max_results=2, session=session, gdelt_request_interval=0,
+        )
         self.assertEqual(len(session.calls), 2)
+        self.assertEqual(len(results), 2)
+        self.assertEqual({row["url"] for row in results}, {
+            "https://gdelt.example/one", "https://publisher.example/rss-report2",
+        })
+
+    def test_gdelt_429_retries_once_then_circuits_and_falls_back(self):
+        clock = FakeClock()
+        session = FakeSession(gdelt_status=429, clock=clock.monotonic)
+        output = io.StringIO()
+        with redirect_stdout(output):
+            results = discover_sources(
+                ["Manufacturing", "Healthcare"], max_results=1, session=session,
+                gdelt_request_interval=0, gdelt_backoff=15,
+                clock=clock.monotonic, sleeper=clock.sleep,
+            )
+        gdelt_calls = [call for call in session.calls if "gdeltproject" in call[0]]
+        rss_calls = [call for call in session.calls if "news.google.com" in call[0]]
+        self.assertEqual(len(gdelt_calls), 2)  # initial request and one retry
+        self.assertEqual(len(rss_calls), 2)  # RSS fallback for both industries
+        self.assertEqual(clock.sleeps, [15])
+        self.assertTrue(results)
+        self.assertIn("HTTP 429", output.getvalue())
+
+    def test_gdelt_requests_are_paced(self):
+        clock = FakeClock()
+        session = FakeSession(clock=clock.monotonic)
+        discover_sources(
+            ["Manufacturing", "Healthcare"], max_results=1, session=session,
+            gdelt_request_interval=5, clock=clock.monotonic, sleeper=clock.sleep,
+        )
+        times = [call[2] for call in session.calls if "gdeltproject" in call[0]]
+        self.assertEqual(times, [0.0, 5.0])
+        self.assertEqual(clock.sleeps, [5.0])
 
     def test_query_contains_industry_and_geography(self):
         self.assertIn('"Manufacturing"', make_query("Manufacturing", "India"))
@@ -62,6 +151,7 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
 
     def test_candidate_urls_reject_non_http_and_credentials(self):
         self.assertTrue(_valid_candidate_url("https://example.com/article"))
+        self.assertTrue(_valid_candidate_url("http://example.com/article"))
         self.assertFalse(_valid_candidate_url("javascript:alert(1)"))
         self.assertFalse(_valid_candidate_url("https://user:pass@example.com/article"))
 
