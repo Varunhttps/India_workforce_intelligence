@@ -83,7 +83,7 @@ def _fallback_source_title(url: str) -> str:
 
 def _looks_like_opaque_title(value: str) -> bool:
     """Detect short tracking/ID-like titles rather than presenting them as article names."""
-    compact = re.sub(r"\\s+", "", value)
+    compact = re.sub(r"\s+", "", value)
     if len(compact) < 18 and re.fullmatch(r"[A-Za-z0-9]+", compact):
         mixed_case = any(ch.islower() for ch in compact) and any(ch.isupper() for ch in compact)
         has_digit = any(ch.isdigit() for ch in compact)
@@ -94,7 +94,7 @@ def _looks_like_opaque_title(value: str) -> bool:
 def _clean_source_title(title: Any, url: str) -> str:
     """Decode URL-encoded titles and replace placeholders or opaque IDs with readable labels."""
     value = unquote(str(title or "").strip())
-    value = re.sub(r"\\s+", " ", value).strip()
+    value = re.sub(r"\s+", " ", value).strip()
     generic = {"previously collected source", "source", "article from facebook.com", "article from linkedin.com"}
     if value.casefold() in generic or not value or _looks_like_opaque_title(value):
         return _fallback_source_title(url)
