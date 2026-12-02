@@ -99,14 +99,14 @@ def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
         if not (needs_title or needs_publisher or needs_publication_date) or not url or platform == "linkedin" or attempted >= max_attempts:
             continue
         attempted += 1
+        if needs_publication_date:
+            record["publication_date_checked_at"] = date.today().isoformat()
+            updated = True
         try:
             collected = collect_document(url, raw_dir)
             page_title = str(collected.get("page_title") or "").strip()
             publisher_author = str(collected.get("publisher_author") or "").strip()
             collected_publication_date = collected.get("publication_date")
-            if needs_publication_date:
-                record["publication_date_checked_at"] = date.today().isoformat()
-                updated = True
             if needs_publication_date and collected_publication_date:
                 record["publication_date"] = collected_publication_date
                 record.pop("Publication Date", None)
