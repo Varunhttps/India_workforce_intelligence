@@ -71,7 +71,7 @@ def _safe_error_summary(exc):
 
 
 def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
-    """Backfill missing titles or publisher/author metadata for a bounded batch."""
+    """Backfill missing titles, publisher/author and publication dates for a bounded batch."""
     generic = {"", "source", "previously collected source"}
     ignored = generic | {"linkedin", "facebook", "instagram", "sign in", "log in", "login", "access denied"}
     updated = False
@@ -81,15 +81,23 @@ def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
         url = str(record.get("source_url") or record.get("Source URL") or "").strip()
         platform = str(record.get("source_platform") or record.get("Source platform") or "").casefold()
         publisher = str(record.get("publisher_author") or record.get("Publisher / Author") or "").strip()
+        publication_date = record.get("publication_date") or record.get("Publication Date") or record.get("Publication date")
         needs_title = title.casefold() in generic
         needs_publisher = not publisher
-        if not (needs_title or needs_publisher) or not url or platform == "linkedin" or attempted >= max_attempts:
+        needs_publication_date = not publication_date
+        if not (needs_title or needs_publisher or needs_publication_date) or not url or platform == "linkedin" or attempted >= max_attempts:
             continue
         attempted += 1
         try:
             collected = collect_document(url, raw_dir)
             page_title = str(collected.get("page_title") or "").strip()
             publisher_author = str(collected.get("publisher_author") or "").strip()
+            collected_publication_date = collected.get("publication_date")
+            if needs_publication_date and collected_publication_date:
+                record["publication_date"] = collected_publication_date
+                record.pop("Publication Date", None)
+                record.pop("Publication date", None)
+                updated = True
             if needs_title and page_title and page_title.casefold() not in ignored and len(page_title) > 5:
                 record["source_title"] = page_title
                 record.pop("Source title", None)
