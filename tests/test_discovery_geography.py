@@ -102,6 +102,22 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
                 )
                 self.assertEqual(session.calls[0][1]["timespan"], timespan)
 
+    def test_gdelt_seen_timestamp_is_not_labeled_as_publication_date(self):
+        session = FakeSession()
+        results = discover_sources(
+            ["Manufacturing"], max_results=1, session=session, gdelt_request_interval=0,
+        )
+        self.assertEqual(results[0].get("publication_date"), None)
+        self.assertEqual(results[0].get("search_published_date"), "20261001T000000Z")
+
+    def test_google_rss_pubdate_is_normalized_as_publication_date(self):
+        session = FakeSession(gdelt_articles=[])
+        results = discover_sources(
+            ["Manufacturing"], max_results=1, session=session, gdelt_request_interval=0,
+        )
+        self.assertEqual(results[0]["publication_date"], "2026-10-01")
+        self.assertIsNone(results[0]["search_published_date"])
+
     def test_google_rss_only_fills_remaining_slots(self):
         session = FakeSession(gdelt_articles=[{
             "url": "https://gdelt.example/one", "title": "GDELT article",
