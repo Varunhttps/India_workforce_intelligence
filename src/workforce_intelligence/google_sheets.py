@@ -307,6 +307,11 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         prior = source_history_by_url.get(url, {})
         if url and not (source.get("Publisher / Author") or source.get("publisher_author")):
             source["Publisher / Author"] = prior.get("publisher_author") or prior.get("Publisher / Author") or ""
+        if url and not (source.get("Publication date") or source.get("publication_date")):
+            source["Publication date"] = (
+                prior.get("publication_date") or prior.get("Publication Date")
+                or prior.get("Publication date") or ""
+            )
     known_urls = {s.get("Source URL") for s in sources if s.get("Source URL")}
     # Ensure every finding is represented in the Source Register, even when
     # the separately collected source metadata list omitted it.
@@ -345,7 +350,11 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
                 "Source title": _clean_source_title(old.get("source_name"), url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
                 "Publisher / Author": old.get("publisher_author") or prior.get("publisher_author") or prior.get("Publisher / Author") or "",
-                "Industry searched": old.get("industry"), "Publication date": "",
+                "Industry searched": old.get("industry"),
+                "Publication date": (
+                    old.get("publication_date") or prior.get("publication_date")
+                    or prior.get("Publication Date") or prior.get("Publication date") or ""
+                ),
                 "Relevance status": "Historical finding",
             })
             known_urls.add(url)
