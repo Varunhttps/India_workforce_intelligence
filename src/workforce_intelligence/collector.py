@@ -276,13 +276,13 @@ def _extract_labeled_publication_date(text):
     """Extract only an explicitly labeled publication date from visible document text."""
     labeled = re.search(
         r"(?:published(?: on)?|publication date|posted on|posted|date published|date issued|issued|release date)\s*[:\-]?\s*"
-        r"([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{4}-\d{2}-\d{2})",
+        r"([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})",
         str(text or ""), re.IGNORECASE,
     )
     if not labeled:
         return None
     value = labeled.group(1).strip()
-    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%B %d, %Y",
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%d/%m/%Y", "%B %d, %Y",
                 "%b %d, %Y", "%d %B %Y", "%d %b %Y"):
         try:
             return datetime.strptime(value, fmt).date().isoformat()
