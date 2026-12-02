@@ -1,5 +1,6 @@
 """End-to-end orchestration for one research run."""
 from pathlib import Path
+from datetime import date
 import json
 import logging
 from urllib.parse import urlparse
@@ -76,15 +77,25 @@ def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
     ignored = generic | {"linkedin", "facebook", "instagram", "sign in", "log in", "login", "access denied"}
     updated = False
     attempted = 0
-    for record in records or []:
+    # Prioritize sources never checked for a publication date, then the oldest checks.
+    ordered_records = sorted(
+        records or [],
+        key=lambda row: str(row.get("publication_date_checked_at") or ""),
+    )
+    for record in ordered_records:
         title = str(record.get("source_title") or record.get("Source title") or "").strip()
         url = str(record.get("source_url") or record.get("Source URL") or "").strip()
         platform = str(record.get("source_platform") or record.get("Source platform") or "").casefold()
         publisher = str(record.get("publisher_author") or record.get("Publisher / Author") or "").strip()
         publication_date = record.get("publication_date") or record.get("Publication Date") or record.get("Publication date")
+        checked_at = str(record.get("publication_date_checked_at") or "").strip()
+        try:
+            check_is_due = not checked_at or (date.today() - date.fromisoformat(checked_at)).days >= 30
+        except ValueError:
+            check_is_due = True
         needs_title = title.casefold() in generic
         needs_publisher = not publisher
-        needs_publication_date = not publication_date
+        needs_publication_date = not publication_date and check_is_due
         if not (needs_title or needs_publisher or needs_publication_date) or not url or platform == "linkedin" or attempted >= max_attempts:
             continue
         attempted += 1
@@ -93,6 +104,9 @@ def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
             page_title = str(collected.get("page_title") or "").strip()
             publisher_author = str(collected.get("publisher_author") or "").strip()
             collected_publication_date = collected.get("publication_date")
+            if needs_publication_date:
+                record["publication_date_checked_at"] = date.today().isoformat()
+                updated = True
             if needs_publication_date and collected_publication_date:
                 record["publication_date"] = collected_publication_date
                 record.pop("Publication Date", None)
@@ -215,8 +229,8 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
                     continue
     source_history_file = source_history_path or "data/source_history.jsonl"
     source_history_records = update_source_history(source_rows, source_history_file, historical_findings=cumulative_history)
-    source_history_records, title_backfill_changed = _backfill_legacy_source_titles(source_history_records, raw_dir)
-    if title_backfill_changed:
+    source_history_records, metadata_backfill_changed = _backfill_legacy_source_titles(source_history_records, raw_dir)
+    if metadata_backfill_changed:
         save_source_history(source_history_records, source_history_file)
     weekly_trends = analyze_weekly_trends(cumulative_history, current_week=history["week_start"])
     opportunity_changes = analyze_opportunity_changes(
