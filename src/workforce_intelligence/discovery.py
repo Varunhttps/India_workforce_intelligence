@@ -1,6 +1,7 @@
 """Free, keyless public-source discovery using GDELT with Google News RSS fallback."""
 import time
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from urllib.parse import urlparse
 from xml.etree import ElementTree as ET
 
@@ -94,6 +95,16 @@ def _gdeltdiscover(client, industry, country, max_results, timeout, time_range="
     return candidates
 
 
+def _parse_rss_publication_date(value):
+    """Normalize the publisher-supplied RSS publication timestamp to an ISO date."""
+    if not value:
+        return None
+    try:
+        return parsedate_to_datetime(str(value)).date().isoformat()
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _google_rss_discover(client, industry, country, max_results, timeout):
     query = f"{industry} workforce challenges {country or 'global'} {RSS_TERMS}"
     response = client.get(GOOGLE_NEWS_RSS_URL, params={
@@ -116,7 +127,8 @@ def _google_rss_discover(client, industry, country, max_results, timeout):
             "source_platform": source_platform(url),
             "source_class": classify_source_domain(parsed.netloc),
             "snippet": None, "search_score": None,
-            "search_published_date": item.findtext("pubDate"),
+            "publication_date": _parse_rss_publication_date(item.findtext("pubDate")),
+            "search_published_date": None,
             "publisher_author": source_name,
             "discovered_at": datetime.now(timezone.utc).isoformat(),
             "discovery_status": "Candidate - not verified",
