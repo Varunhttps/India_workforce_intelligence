@@ -36,7 +36,7 @@ class PublicationDateExtractionTests(unittest.TestCase):
     def test_extracts_explicitly_labeled_publication_date_from_pdf_text(self):
         from workforce_intelligence.collector import _extract_labeled_publication_date
         self.assertEqual(
-            _extract_labeled_publication_date("Report title\\nPublished: 24 November 2026\\nWorkforce findings"),
+            _extract_labeled_publication_date("Report title\nPublished: 24 November 2026\nWorkforce findings"),
             "2026-11-24",
         )
         self.assertIsNone(_extract_labeled_publication_date("Workforce outlook 2026 without a labeled date"))
