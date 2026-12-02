@@ -105,6 +105,34 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertEqual(research_row["First Seen"], "28-11-2026")
         self.assertEqual(research_row["Latest Week"], "23-11-2026")
 
+    def test_publication_date_falls_back_to_source_history_for_current_and_historical_rows(self):
+        url = "https://example.com/workforce-report"
+        finding = {
+            "problem_type": "Skills gap", "description": "Historical workforce evidence",
+            "industry": "Manufacturing", "source_name": "Workforce report",
+            "source_url": url, "source_platform": "Web",
+        }
+        source_history = [{
+            "source_url": url, "source_title": "Workforce report",
+            "source_platform": "Web", "industry": "Manufacturing",
+            "publication_date": "2026-11-20", "first_found_date": "2026-11-24",
+        }]
+        current_source_without_date = [{
+            "Source title": "Workforce report", "Source URL": url,
+            "Source platform": "Web", "Industry searched": "Manufacturing",
+        }]
+
+        for sources in ([], current_source_without_date):
+            with self.subTest(has_current_source=bool(sources)):
+                payloads = build_sheet_payloads(
+                    [], sources, research_date="2026-12-02",
+                    history_records=[finding], source_history_records=source_history,
+                )
+                source_row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+                research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
+                self.assertEqual(source_row["Publication Date"], "20-11-2026")
+                self.assertEqual(research_row["Publication Date"], "20-11-2026")
+
     def test_compact_historical_dates_and_observation_weeks_are_dd_mm_yyyy(self):
         payloads = build_sheet_payloads(
             [], [], research_date="24112026",
