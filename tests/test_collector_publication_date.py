@@ -33,6 +33,14 @@ class PublicationDateExtractionTests(unittest.TestCase):
         html = b'<html><body>LinkedIn post Posted on Nov 24, 2026</body></html>'
         self.assertEqual(_extract_publication_date(html), "2026-11-24")
 
+    def test_extracts_explicitly_labeled_publication_date_from_pdf_text(self):
+        from workforce_intelligence.collector import _extract_labeled_publication_date
+        self.assertEqual(
+            _extract_labeled_publication_date("Report title\\nPublished: 24 November 2026\\nWorkforce findings"),
+            "2026-11-24",
+        )
+        self.assertIsNone(_extract_labeled_publication_date("Workforce outlook 2026 without a labeled date"))
+
     def test_does_not_infer_date_from_unlabeled_year(self):
         html = b'<html><body>Workforce outlook 2026. Some text about staffing.</body></html>'
         self.assertIsNone(_extract_publication_date(html))
