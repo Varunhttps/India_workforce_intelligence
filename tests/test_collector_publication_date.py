@@ -39,6 +39,10 @@ class PublicationDateExtractionTests(unittest.TestCase):
             _extract_labeled_publication_date("Report title\nPublished: 24 November 2026\nWorkforce findings"),
             "2026-11-24",
         )
+        self.assertEqual(
+            _extract_labeled_publication_date("Publication Date: 24-11-2026"),
+            "2026-11-24",
+        )
         self.assertIsNone(_extract_labeled_publication_date("Workforce outlook 2026 without a labeled date"))
 
     def test_does_not_infer_date_from_unlabeled_year(self):
