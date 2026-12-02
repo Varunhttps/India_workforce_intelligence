@@ -332,7 +332,7 @@ def _extract_publication_date(html_bytes, headers=None):
     visible = soup.get_text(" ", strip=True)
     labeled_date = _extract_labeled_publication_date(visible)
     if labeled_date:
-        return labeled_date
+        values.append(labeled_date)
     for value in values:
         text = str(value).strip()
         for candidate in (text, text[:10]):
