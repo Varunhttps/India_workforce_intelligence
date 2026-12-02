@@ -132,7 +132,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             "Candidate source class (domain heuristic)": source.get("source_class", "Other / unclassified"),
             "Industry searched": source.get("industry"), "Country searched": source.get("country_searched"),
             "Actual geographic scope": None, "Region": None,
-            "Publication date": source.get("search_published_date") or None,
+            "Publication date": source.get("publication_date") or None,
             "Search result date": source.get("search_published_date"),
             "Relevance status": "Pending automated assessment",
             "Source Credibility Assessment": _source_credibility_assessment(
@@ -149,7 +149,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             if extracted_title and extracted_title.casefold() not in generic_page_titles and len(extracted_title) > 5:
                 source["title"] = extracted_title
                 source_row["Source title"] = extracted_title
-            source_publication_date = collected.get("publication_date") or source.get("search_published_date")
+            source_publication_date = collected.get("publication_date") or source.get("publication_date")
             if source_publication_date:
                 source["publication_date"] = source_publication_date
             rows = model.extract(document_text, source)
