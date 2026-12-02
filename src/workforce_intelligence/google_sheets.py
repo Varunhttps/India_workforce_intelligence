@@ -7,7 +7,7 @@ import os
 from datetime import date, datetime
 import re
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, unquote
 
 import gspread
 
@@ -66,27 +66,37 @@ def _fallback_source_title(url: str) -> str:
     """Create a readable title from URL path when original title is unavailable."""
     try:
         parsed = urlparse(str(url))
-        path = parsed.path.strip("/")
+        path = unquote(parsed.path.strip("/"))
         if path:
             slug = path.split("/")[-1]
             slug = re.sub(r"\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
             slug = re.sub(r"[-_]+", " ", slug)
             slug = re.sub(r"\b\d{3,}\b", "", slug)
             slug = re.sub(r"\s+", " ", slug).strip()
-            if slug and slug.casefold() not in {"post", "posts", "pulse", "article"}:
+            if slug and slug.casefold() not in {"post", "posts", "pulse", "article"} and not _looks_like_opaque_title(slug):
                 return slug[:1].upper() + slug[1:]
         host = (parsed.hostname or "").lower().removeprefix("www.")
-        if host == "linkedin.com":
-            return "LinkedIn post"
-        return f"Article from {host}" if host else "Source title unavailable"
+        return {"facebook.com": "Facebook post", "linkedin.com": "LinkedIn post"}.get(host, f"Article from {host}" if host else "Source title unavailable")
     except ValueError:
         return "Source title unavailable"
 
 
+def _looks_like_opaque_title(value: str) -> bool:
+    """Detect short tracking/ID-like titles rather than presenting them as article names."""
+    compact = re.sub(r"\s+", "", value)
+    if len(compact) < 18 and re.fullmatch(r"[A-Za-z0-9]+", compact):
+        mixed_case = any(ch.islower() for ch in compact) and any(ch.isupper() for ch in compact)
+        has_digit = any(ch.isdigit() for ch in compact)
+        return mixed_case or has_digit
+    return False
+
+
 def _clean_source_title(title: Any, url: str) -> str:
-    """Replace legacy generic titles in persisted rows with URL-based labels."""
-    value = str(title or "").strip()
-    if value.casefold() in {"previously collected source", "source"} or not value:
+    """Decode URL-encoded titles and replace placeholders or opaque IDs with readable labels."""
+    value = unquote(str(title or "").strip())
+    value = re.sub(r"\s+", " ", value).strip()
+    generic = {"previously collected source", "source", "article from facebook.com", "article from linkedin.com"}
+    if value.casefold() in generic or not value or _looks_like_opaque_title(value):
         return _fallback_source_title(url)
     return value
 
