@@ -77,7 +77,7 @@ def _gdeltdiscover(client, industry, country, max_results, timeout, time_range="
         if not isinstance(item, dict):
             continue
         url = (item.get("url") or "").strip()
-        if not _valid_candidate_url(url):
+        if not _valid_candidate_url(url) or _is_google_news_wrapper(url):
             continue
         parsed = urlparse(url)
         candidates.append({

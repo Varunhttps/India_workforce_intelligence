@@ -154,6 +154,20 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
         self.assertTrue(_is_google_news_wrapper("https://www.news.google.com/rss/articles/example"))
         self.assertFalse(_is_google_news_wrapper("https://publisher.example/article"))
 
+    def test_gdelt_google_news_wrappers_are_rejected_and_rss_fills_slot(self):
+        wrapper_url = "https://news.google.com/rss/articles/wrapped-story"
+        session = FakeSession(gdelt_articles=[{
+            "url": wrapper_url, "title": "Wrapped article",
+            "domain": "news.google.com", "seendate": "20261001T000000Z",
+        }])
+        results = discover_sources(
+            ["Manufacturing"], max_results=1, session=session, gdelt_request_interval=0,
+        )
+        self.assertEqual(len(session.calls), 2)  # GDELT wrapper rejected, RSS fallback used
+        self.assertTrue(results)
+        self.assertNotIn(wrapper_url, {row["url"] for row in results})
+        self.assertEqual(results[0]["url"], "https://publisher.example/rss-report2")
+
     def test_candidate_urls_reject_non_http_and_credentials(self):
         self.assertTrue(_valid_candidate_url("https://example.com/article"))
         self.assertTrue(_valid_candidate_url("http://example.com/article"))
