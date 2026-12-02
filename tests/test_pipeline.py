@@ -162,6 +162,29 @@ class PipelineTests(unittest.TestCase):
 
     @patch("workforce_intelligence.pipeline.collect_document")
     @patch("workforce_intelligence.pipeline.discover_sources")
+    def test_search_seen_date_is_not_used_as_publication_date(self, discover, collect):
+        class NoFindingsExtractor:
+            def extract(self, text, source):
+                return []
+        with tempfile.TemporaryDirectory() as tmp:
+            document = Path(tmp) / "source.txt"
+            document.write_text("Source text for a test report.", encoding="utf-8")
+            discover.return_value = [{
+                "title": "Manufacturing workforce report", "url": "https://example.org/report",
+                "industry": "Manufacturing", "source_platform": "Web",
+                "search_published_date": "2026-11-24",
+            }]
+            collect.return_value = {"local_path": str(document)}
+            result = run_research(
+                output_dir=tmp, extractor=NoFindingsExtractor(),
+                history_path=str(Path(tmp) / "history.jsonl"),
+                source_history_path=str(Path(tmp) / "sources.jsonl"),
+            )
+            self.assertIsNone(result["sources"][0]["Publication date"])
+            self.assertEqual(result["sources"][0]["Search result date"], "2026-11-24")
+
+    @patch("workforce_intelligence.pipeline.collect_document")
+    @patch("workforce_intelligence.pipeline.discover_sources")
     def test_publication_date_falls_back_to_collected_metadata(self, discover, collect):
         class NoDateExtractor:
             def extract(self, text, source):
