@@ -20,6 +20,40 @@ class LegacySourceTitleBackfillTests(unittest.TestCase):
         self.assertEqual(calls, ["https://example.org/article/known"])
         self.assertEqual(result[0]["publisher_author"], "Example Publisher")
 
+    def test_backfills_publication_date_for_source_with_existing_title_and_publisher(self):
+        records = [{
+            "source_url": "https://example.org/article/dated",
+            "source_title": "Known article title", "source_platform": "Web",
+            "publisher_author": "Known Publisher",
+        }]
+        calls = []
+        def fake_collect(url, raw_dir):
+            calls.append(url)
+            return {"publication_date": "2026-11-24", "local_path": "/tmp/fake.txt"}
+        with patch("workforce_intelligence.pipeline.collect_document", side_effect=fake_collect):
+            result, changed = _backfill_legacy_source_titles(records, "/tmp/gwi-test", max_attempts=1)
+        self.assertTrue(changed)
+        self.assertEqual(calls, ["https://example.org/article/dated"])
+        self.assertEqual(result[0]["publication_date"], "2026-11-24")
+
+    def test_publication_date_backfill_moves_to_unchecked_sources_and_uses_cooldown(self):
+        from datetime import date
+        records = [
+            {"source_url": "https://example.org/checked", "source_title": "Known", "source_platform": "Web",
+             "publisher_author": "Publisher", "publication_date_checked_at": date.today().isoformat()},
+            {"source_url": "https://example.org/unchecked", "source_title": "Known", "source_platform": "Web",
+             "publisher_author": "Publisher"},
+        ]
+        calls = []
+        def fake_collect(url, raw_dir):
+            calls.append(url)
+            return {"local_path": "/tmp/fake.txt"}
+        with patch("workforce_intelligence.pipeline.collect_document", side_effect=fake_collect):
+            result, changed = _backfill_legacy_source_titles(records, "/tmp/gwi-test", max_attempts=1)
+        self.assertTrue(changed)
+        self.assertEqual(calls, ["https://example.org/unchecked"])
+        self.assertEqual(result[1]["publication_date_checked_at"], date.today().isoformat())
+
     def test_recovers_real_titles_only_for_bounded_generic_web_sources(self):
         records = [
             {"source_url": "https://example.org/article/1", "source_title": "Previously collected source", "source_platform": "Web"},

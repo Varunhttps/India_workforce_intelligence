@@ -272,6 +272,25 @@ def _extract_publisher_author(html_bytes):
     return None
 
 
+def _extract_labeled_publication_date(text):
+    """Extract only an explicitly labeled publication date from visible document text."""
+    labeled = re.search(
+        r"(?:published(?: on)?|publication date|posted on|posted|date published|date issued|issued|release date)\s*[:\-]?\s*"
+        r"([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})",
+        str(text or ""), re.IGNORECASE,
+    )
+    if not labeled:
+        return None
+    value = labeled.group(1).strip()
+    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%d/%m/%Y", "%B %d, %Y",
+                "%b %d, %Y", "%d %B %Y", "%d %b %Y"):
+        try:
+            return datetime.strptime(value, fmt).date().isoformat()
+        except ValueError:
+            pass
+    return None
+
+
 def _extract_publication_date(html_bytes, headers=None):
     """Extract a publication date from page metadata or explicitly labeled visible text."""
     soup = BeautifulSoup(html_bytes.decode("utf-8", errors="replace"), "html.parser")
@@ -311,13 +330,9 @@ def _extract_publication_date(html_bytes, headers=None):
             elif isinstance(item, list):
                 stack.extend(item)
     visible = soup.get_text(" ", strip=True)
-    labeled = re.search(
-        r"(?:published|publication date|posted on|posted|date published)\s*[:\-]?\s*"
-        r"([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|\d{4}-\d{2}-\d{2})",
-        visible, re.IGNORECASE,
-    )
-    if labeled:
-        values.append(labeled.group(1).strip())
+    labeled_date = _extract_labeled_publication_date(visible)
+    if labeled_date:
+        values.append(labeled_date)
     for value in values:
         text = str(value).strip()
         for candidate in (text, text[:10]):
@@ -422,6 +437,8 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
             page_title = None if is_pdf else _extract_page_title(data)
             publisher_author = None if is_pdf else _extract_publisher_author(data)
             text = _extract_pdf(data) if is_pdf else _extract_html(data, final_url)
+            if is_pdf:
+                publication_date = _extract_labeled_publication_date(text)
             if len(text.strip()) < 200:
                 raise ValueError("Extracted text is too short to review reliably.")
             path = Path(output_dir)
