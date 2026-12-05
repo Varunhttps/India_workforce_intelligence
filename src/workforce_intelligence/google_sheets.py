@@ -323,7 +323,10 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
                 "Source title": _clean_source_title(finding.get("source_name"), url),
                 "Source URL": url, "Source platform": finding.get("source_platform") or "Web",
                 "Publisher / Author": finding.get("publisher_author") or prior.get("publisher_author") or prior.get("Publisher / Author") or "",
-                "Industry searched": finding.get("industry"), "Publication date": finding.get("publication_date") or "",
+                "Industry searched": finding.get("industry"), "Publication date": (
+                    finding.get("publication_date") or prior.get("publication_date")
+                    or prior.get("Publication Date") or prior.get("Publication date") or ""
+                ),
                 "Access Date": today,
             })
             known_urls.add(url)
