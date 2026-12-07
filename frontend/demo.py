@@ -114,7 +114,7 @@ if skills:
 else:
     st.info("No keyword-mapped skills were detected in this snapshot.")
 
-st.subheader("Top 10 Workforce Problems")
+st.subheader("Top 10 Workforce Planning Problems")
 problem_labels = df["Identified Problem"].dropna().astype(str).str.strip()
 problem_labels = problem_labels[problem_labels != ""]
 problem_counts = problem_labels.groupby(problem_labels.str.casefold()).size().sort_values(ascending=False).head(10)
