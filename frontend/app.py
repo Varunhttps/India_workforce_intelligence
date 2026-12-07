@@ -301,7 +301,7 @@ else:
     else:
         st.info("Skill signals will appear when published findings match skill-cluster keywords.")
 
-    st.subheader("Top 10 Workforce Problems")
+    st.subheader("Top 10 Workforce Planning Problems")
     problem_labels = findings["Identified Problem"].dropna().astype(str).str.strip()
     problem_labels = problem_labels[problem_labels != ""]
     problem_counts = problem_labels.groupby(problem_labels.str.casefold()).size().sort_values(ascending=False).head(10)
