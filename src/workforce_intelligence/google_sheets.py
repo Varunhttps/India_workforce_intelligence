@@ -301,12 +301,22 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         if record.get("source_url") or record.get("Source URL")
     }
     source_dates = {record.get("source_url") or record.get("Source URL"): record.get("first_found_date") for record in source_history_records}
-    # Populate missing publisher/author values from cumulative metadata without replacing current values.
+    # Resolve missing source-register industries from evidence already attached to that URL.
+    industries_by_url = {}
+    for finding in normalized:
+        url = finding.get("source_url")
+        industry = str(finding.get("industry") or "").strip()
+        if url and industry:
+            industries_by_url.setdefault(url, set()).add(industry)
+    industry_by_url = {url: next(iter(values)) for url, values in industries_by_url.items() if len(values) == 1}
+    # Populate missing publisher, industry and publication-date values from cumulative metadata.
     for source in sources:
         url = source.get("Source URL")
         prior = source_history_by_url.get(url, {})
         if url and not (source.get("Publisher / Author") or source.get("publisher_author")):
             source["Publisher / Author"] = prior.get("publisher_author") or prior.get("Publisher / Author") or ""
+        if url and not (source.get("Industry searched") or source.get("industry")):
+            source["Industry searched"] = prior.get("industry") or industry_by_url.get(url) or "Unclassified"
         if url and not (source.get("Publication date") or source.get("publication_date")):
             source["Publication date"] = (
                 prior.get("publication_date") or prior.get("Publication Date")
@@ -353,7 +363,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
                 "Source title": _clean_source_title(old.get("source_name"), url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
                 "Publisher / Author": old.get("publisher_author") or prior.get("publisher_author") or prior.get("Publisher / Author") or "",
-                "Industry searched": old.get("industry"),
+                "Industry searched": old.get("industry") or industry_by_url.get(url) or "Unclassified",
                 "Publication date": (
                     old.get("publication_date") or prior.get("publication_date")
                     or prior.get("Publication Date") or prior.get("Publication date") or ""
@@ -368,7 +378,8 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
                 "Source title": _clean_source_title(old.get("source_title") or old.get("Source title"), url),
                 "Source URL": url, "Source platform": old.get("source_platform") or "Web",
                 "Publisher / Author": old.get("publisher_author") or old.get("Publisher / Author") or "",
-                "Industry searched": old.get("industry"), "Publication date": old.get("publication_date") or "",
+                "Industry searched": old.get("industry") or industry_by_url.get(url) or "Unclassified",
+                "Publication date": old.get("publication_date") or "",
                 "Access Date": old.get("first_found_date") or "",
             })
             known_urls.add(url)
