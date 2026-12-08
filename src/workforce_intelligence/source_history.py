@@ -13,6 +13,7 @@ def infer_industry_from_source(source_title, source_url):
     text = unquote(f"{source_title or ''} {source_url or ''}").casefold().replace("-", " ").replace("_", " ")
     rules = (
         (("semiconductor", "chip manufacturing", "wafer fab"), "Semiconductor manufacturing"),
+        (("electronic chemicals", "chemicals materials", "chemical materials"), "Chemicals manufacturing"),
         (("food and beverage", "food beverage", "food processing", "food manufacturing"), "Food and beverage manufacturing"),
         (("banking", "financial services", "banking annual review"), "Banking and financial services"),
         (("construction", "construction labor", "construction workforce"), "Construction"),
@@ -20,7 +21,7 @@ def infer_industry_from_source(source_title, source_url):
         (("cyber shortage", "cybersecurity", "cyber security"), "Cybersecurity"),
         (("azure outage", "cloud computing", "information technology", " it services "), "Information technology"),
         (("manufactur", "factory", "robot adoption", "production worker"), "Manufacturing"),
-        (("global workforce", "workforce of the future", "talent shortage"), "Cross-industry"),
+        (("global workforce", "workforce of the future", "talent shortage", "many hands", "pacnews"), "Cross-industry"),
     )
     for terms, industry in rules:
         if any(term in text for term in terms):
