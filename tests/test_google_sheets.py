@@ -133,6 +133,23 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
                 self.assertEqual(source_row["Publication Date"], "20-11-2026")
                 self.assertEqual(research_row["Publication Date"], "20-11-2026")
 
+    def test_source_register_recovers_missing_industry_from_historical_finding(self):
+        url = "https://example.com/industry-missing"
+        history_finding = {
+            "problem_type": "Skills gap", "description": "Warehouse operators lack digital skills",
+            "industry": "Logistics", "source_url": url, "source_name": "Workforce report",
+        }
+        source_without_industry = [{
+            "Source title": "Workforce report", "Source URL": url,
+            "Source platform": "Web", "Industry searched": "",
+        }]
+        payloads = build_sheet_payloads(
+            [], source_without_industry, history_records=[history_finding],
+            research_date="2026-12-02",
+        )
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Industry"], "Logistics")
+
     def test_compact_historical_dates_and_observation_weeks_are_dd_mm_yyyy(self):
         payloads = build_sheet_payloads(
             [], [], research_date="24112026",
