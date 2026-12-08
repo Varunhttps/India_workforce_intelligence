@@ -56,8 +56,14 @@ class SourceHistoryTests(unittest.TestCase):
             self.assertEqual(by_url["https://example.com/known"]["publication_date"], "2026-11-19")
             self.assertEqual(by_url["https://example.com/construction-labor-market"]["industry"], "Construction")
 
+    def test_clear_cross_industry_and_chemical_sources_are_classified(self):
+        self.assertEqual(infer_industry_from_source("Many Hands", "https://thriveinchaos.ai/blog/many-hands"),
+                         "Cross-industry")
+        self.assertEqual(infer_industry_from_source("In-depth analysis", "https://example.com/electronic-chemicals-materials"),
+                         "Chemicals manufacturing")
+
     def test_ambiguous_legacy_source_is_explicitly_unclassified_not_guessed(self):
-        self.assertEqual(infer_industry_from_source("Many hands", "https://example.com/blog/many-hands"),
+        self.assertEqual(infer_industry_from_source("Unclear update", "https://example.com/updates/1413773"),
                          "Unclassified")
 
     def test_migrated_sheet_dates_are_saved_permanently(self):
