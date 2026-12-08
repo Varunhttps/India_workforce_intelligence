@@ -33,7 +33,7 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(stored["publication_date"], "2026-11-24")
             # A legacy row without a date gains it when the source is observed again.
             stored.pop("publication_date")
-            path.write_text(__import__("json").dumps(stored) + "\\n", encoding="utf-8")
+            path.write_text(__import__("json").dumps(stored) + "\n", encoding="utf-8")
             update_history([finding], path, observed_at="2026-12-02")
             refreshed = __import__("json").loads(path.read_text(encoding="utf-8").strip())
             self.assertEqual(refreshed["publication_date"], "2026-11-24")
