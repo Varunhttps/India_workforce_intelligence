@@ -1,10 +1,23 @@
 """Offline demo data loader for the Global Workforce Intelligence dashboard."""
 import json
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY_PATH = ROOT / "data" / "findings_history.jsonl"
+
+
+def _display_date(value):
+    """Format a verified publication date for the offline dashboard; leave unknown dates blank."""
+    if not value:
+        return ""
+    text = str(value).strip()
+    for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d/%m/%Y", "%Y%m%d", "%d%m%Y"):
+        try:
+            return datetime.strptime(text, fmt).strftime("%d-%m-%Y")
+        except ValueError:
+            continue
+    return ""
 
 
 def _observation_weeks(value, fallback_dates=None):
@@ -66,6 +79,7 @@ def load_demo_findings(path=HISTORY_PATH):
                 "Source Name": item.get("source_name") or "",
                 "Source URL": item.get("source_url") or "",
                 "Source Platform": item.get("source_platform") or "Web",
+                "Publication Date": _display_date(item.get("publication_date")),
                 "First Seen": item.get("first_seen") or "",
                 "Last Seen": item.get("last_seen") or "",
                 "Observation Weeks": ", ".join(weeks),
