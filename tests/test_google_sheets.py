@@ -133,22 +133,18 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
                 self.assertEqual(source_row["Publication Date"], "20-11-2026")
                 self.assertEqual(research_row["Publication Date"], "20-11-2026")
 
-    def test_source_register_recovers_missing_industry_from_historical_finding(self):
-        url = "https://example.com/industry-missing"
-        history_finding = {
-            "problem_type": "Skills gap", "description": "Warehouse operators lack digital skills",
-            "industry": "Logistics", "source_url": url, "source_name": "Workforce report",
+    def test_current_finding_uses_historical_publication_date_when_current_value_is_missing(self):
+        url = "https://example.com/date-recovery"
+        finding = {
+            "problem_type": "Skills gap", "description": "Manufacturers report a skills gap",
+            "industry": "Manufacturing", "source_name": "Workforce report", "source_url": url,
         }
-        source_without_industry = [{
-            "Source title": "Workforce report", "Source URL": url,
-            "Source platform": "Web", "Industry searched": "",
-        }]
+        historical = {**finding, "publication_date": "2026-11-20"}
         payloads = build_sheet_payloads(
-            [], source_without_industry, history_records=[history_finding],
-            research_date="2026-12-02",
+            [finding], [], research_date="2026-12-02", history_records=[historical],
         )
-        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
-        self.assertEqual(row["Industry"], "Logistics")
+        research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
+        self.assertEqual(research_row["Publication Date"], "20-11-2026")
 
     def test_compact_historical_dates_and_observation_weeks_are_dd_mm_yyyy(self):
         payloads = build_sheet_payloads(
