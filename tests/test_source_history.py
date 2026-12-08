@@ -42,9 +42,9 @@ class SourceHistoryTests(unittest.TestCase):
             path = Path(tmp) / "sources.jsonl"
             path.write_text(
                 json.dumps({"source_url": "https://example.com/known", "source_title": "Legacy report",
-                            "industry": None, "first_found_date": "2026-11-20"}) + "\\n" +
+                            "industry": None, "first_found_date": "2026-11-20"}) + "\n" +
                 json.dumps({"source_url": "https://example.com/construction-labor-market",
-                            "source_title": "Construction Labor Market Report", "industry": None}) + "\\n",
+                            "source_title": "Construction Labor Market Report", "industry": None}) + "\n",
                 encoding="utf-8",
             )
             records = update_source_history([], path, historical_findings=[{
