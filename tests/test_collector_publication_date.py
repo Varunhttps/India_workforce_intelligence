@@ -45,6 +45,14 @@ class PublicationDateExtractionTests(unittest.TestCase):
         )
         self.assertIsNone(_extract_labeled_publication_date("Workforce outlook 2026 without a labeled date"))
 
+    def test_extracts_rfc822_publisher_date(self):
+        html = b'<html><head><meta property="article:published_time" content="Tue, 24 Nov 2026 08:30:00 GMT"></head></html>'
+        self.assertEqual(_extract_publication_date(html), "2026-11-24")
+
+    def test_does_not_use_modified_or_access_timestamp_as_publication_date(self):
+        html = b'<html><head><meta property="article:modified_time" content="2026-11-29T08:30:00Z"></head><body><time datetime="2026-11-30">Updated</time></body></html>'
+        self.assertIsNone(_extract_publication_date(html))
+
     def test_does_not_infer_date_from_unlabeled_year(self):
         html = b'<html><body>Workforce outlook 2026. Some text about staffing.</body></html>'
         self.assertIsNone(_extract_publication_date(html))
