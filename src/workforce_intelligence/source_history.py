@@ -6,6 +6,28 @@ from pathlib import Path
 from datetime import date
 
 
+def infer_industry_from_source(source_title, source_url):
+    """Infer only clear industries named in a source title or URL; never guess from publisher alone."""
+    from urllib.parse import unquote
+
+    text = unquote(f"{source_title or ''} {source_url or ''}").casefold().replace("-", " ").replace("_", " ")
+    rules = (
+        (("semiconductor", "chip manufacturing", "wafer fab"), "Semiconductor manufacturing"),
+        (("food and beverage", "food beverage", "food processing", "food manufacturing"), "Food and beverage manufacturing"),
+        (("banking", "financial services", "banking annual review"), "Banking and financial services"),
+        (("construction", "construction labor", "construction workforce"), "Construction"),
+        (("mining", "mining workforce"), "Mining"),
+        (("cyber shortage", "cybersecurity", "cyber security"), "Cybersecurity"),
+        (("azure outage", "cloud computing", "information technology", " it services "), "Information technology"),
+        (("manufactur", "factory", "robot adoption", "production worker"), "Manufacturing"),
+        (("global workforce", "workforce of the future", "talent shortage"), "Cross-industry"),
+    )
+    for terms, industry in rules:
+        if any(term in text for term in terms):
+            return industry
+    return "Unclassified"
+
+
 def update_source_history(sources, history_path, observed_at=None, historical_findings=None):
     path = Path(history_path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -20,6 +42,28 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
                     records[url] = row
             except (json.JSONDecodeError, TypeError):
                 continue
+    # Reuse explicit finding classifications/dates for the same source URL.
+    finding_metadata_by_url = {}
+    for finding in historical_findings or []:
+        url = finding.get("source_url")
+        if not url:
+            continue
+        current = finding_metadata_by_url.setdefault(url, {"industries": set(), "dates": set()})
+        if finding.get("industry"):
+            current["industries"].add(str(finding["industry"]).strip())
+        if finding.get("publication_date"):
+            current["dates"].add(str(finding["publication_date"]).strip())
+
+    # Backfill legacy records from matching findings, then from explicit title/URL signals.
+    for url, row in records.items():
+        metadata = finding_metadata_by_url.get(url, {})
+        industries = metadata.get("industries", set())
+        dates = metadata.get("dates", set())
+        if not row.get("industry"):
+            row["industry"] = next(iter(industries)) if len(industries) == 1 else infer_industry_from_source(row.get("source_title"), url)
+        if not row.get("publication_date") and len(dates) == 1:
+            row["publication_date"] = next(iter(dates))
+
     # Bootstrap from retained finding history if this source register is new.
     for old in historical_findings or []:
         url = old.get("source_url")
@@ -44,8 +88,14 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
             "source_title": source.get("Source title") or prior.get("source_title"),
             "source_platform": source.get("Source platform") or prior.get("source_platform") or "Web",
             "publisher_author": source.get("Publisher / Author") or prior.get("publisher_author"),
-            "industry": source.get("Industry searched") or prior.get("industry"),
-            "publication_date": source.get("Publication date") or prior.get("publication_date"),
+            "industry": source.get("Industry searched") or prior.get("industry")
+                        or (next(iter(finding_metadata_by_url[url]["industries"]))
+                            if len(finding_metadata_by_url.get(url, {}).get("industries", set())) == 1
+                            else infer_industry_from_source(source.get("Source title") or prior.get("source_title"), url)),
+            "publication_date": source.get("Publication date") or source.get("publication_date")
+                                or prior.get("publication_date")
+                                or (next(iter(finding_metadata_by_url[url]["dates"]))
+                                    if len(finding_metadata_by_url.get(url, {}).get("dates", set())) == 1 else None),
             # Keep the original first-discovered date; never refresh it on later runs.
             "first_found_date": prior.get("first_found_date") or today,
         }
