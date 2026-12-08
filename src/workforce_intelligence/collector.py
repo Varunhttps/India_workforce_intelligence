@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from datetime import datetime
+from email.utils import parsedate_to_datetime
 import ipaddress
 import socket
 import sys
@@ -292,27 +293,24 @@ def _extract_labeled_publication_date(text):
 
 
 def _extract_publication_date(html_bytes, headers=None):
-    """Extract a publication date from page metadata or explicitly labeled visible text."""
+    """Extract a publisher-declared publication date, preferring explicit published metadata."""
     soup = BeautifulSoup(html_bytes.decode("utf-8", errors="replace"), "html.parser")
-    metadata_keys = {
-        "article:published_time", "og:published_time", "datepublished",
-        "pubdate", "publishdate", "publication_date", "date",
-    }
     values = []
+
+    # Explicit publication metadata has priority over generic date tags or visible timestamps.
     for tag in soup.find_all("meta"):
         key = str(tag.get("property") or tag.get("name") or tag.get("itemprop") or "").strip().casefold()
-        if key in metadata_keys:
+        if key in {"article:published_time", "og:published_time", "datepublished",
+                   "pubdate", "publishdate", "publication_date"}:
             value = tag.get("content") or tag.get("datetime")
             if value:
                 values.append(value.strip())
+
     for tag in soup.find_all(attrs={"itemprop": "datePublished"}):
         value = tag.get("content") or tag.get("datetime") or tag.get_text(" ", strip=True)
         if value:
             values.append(value.strip())
-    for tag in soup.find_all("time"):
-        value = tag.get("datetime") or tag.get_text(" ", strip=True)
-        if value:
-            values.append(value.strip())
+
     for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
         try:
             payload = json.loads(script.string or script.get_text())
@@ -323,21 +321,36 @@ def _extract_publication_date(html_bytes, headers=None):
             item = stack.pop()
             if isinstance(item, dict):
                 for key, value in item.items():
-                    if str(key).casefold() in {"datepublished", "published_time"} and isinstance(value, str):
+                    if str(key).casefold() == "datepublished" and isinstance(value, str):
                         values.append(value.strip())
                     elif isinstance(value, (dict, list)):
                         stack.append(value)
             elif isinstance(item, list):
                 stack.extend(item)
-    visible = soup.get_text(" ", strip=True)
-    labeled_date = _extract_labeled_publication_date(visible)
+
+    labeled_date = _extract_labeled_publication_date(soup.get_text(" ", strip=True))
     if labeled_date:
         values.append(labeled_date)
+
+    # Generic date metadata and time elements are lower-confidence fallbacks.
+    for tag in soup.find_all("meta"):
+        key = str(tag.get("property") or tag.get("name") or tag.get("itemprop") or "").strip().casefold()
+        if key == "date":
+            value = tag.get("content") or tag.get("datetime")
+            if value:
+                values.append(value.strip())
+    for tag in soup.find_all("time"):
+        if tag.get("itemprop") == "datePublished":
+            value = tag.get("datetime") or tag.get_text(" ", strip=True)
+            if value:
+                values.append(value.strip())
+
     for value in values:
         text = str(value).strip()
-        for candidate in (text, text[:10]):
-            for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%B %d, %Y",
-                         "%b %d, %Y", "%d %B %Y", "%d %b %Y"):
+        candidates = (text, text[:10])
+        for candidate in candidates:
+            for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%d-%m-%Y", "%d/%m/%Y",
+                        "%B %d, %Y", "%b %d, %Y", "%d %B %Y", "%d %b %Y"):
                 try:
                     return datetime.strptime(candidate, fmt).date().isoformat()
                 except ValueError:
@@ -345,6 +358,10 @@ def _extract_publication_date(html_bytes, headers=None):
         try:
             return datetime.fromisoformat(text.replace("Z", "+00:00")).date().isoformat()
         except ValueError:
+            pass
+        try:
+            return parsedate_to_datetime(text).date().isoformat()
+        except (TypeError, ValueError, OverflowError):
             continue
     return None
 
