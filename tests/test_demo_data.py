@@ -35,7 +35,7 @@ class OfflineDemoTests(unittest.TestCase):
             path.write_text(json.dumps({
                 "industry": "Manufacturing", "publication_date": "2026-11-24",
                 "problem_type": "Skills shortage",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             result = load_demo_findings(path)
         self.assertEqual(result[0]["Publication Date"], "24-11-2026")
 
