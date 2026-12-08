@@ -144,6 +144,9 @@ def parse_extraction_response(response_text, source_metadata, source_text=""):
                 row["industry"] = "Manufacturing"
             elif not row.get("industry"):
                 row["industry"] = target_industry
+        elif not row.get("industry") and target_industry:
+            # _industry_relevant already verified that the target sector appears in evidence.
+            row["industry"] = target_industry
         # Geography must be explicitly present in the source text, not inferred by the model.
         for field in ("country", "region"):
             value = row.get(field)

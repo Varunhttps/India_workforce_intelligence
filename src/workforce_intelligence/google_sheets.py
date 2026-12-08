@@ -428,7 +428,7 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
             rid, sid, _cell(row.get("industry")), _cell(row.get("sub_industry")),
             _cell(row.get("problem_type") or "Workforce planning"), _cell(row.get("problem_type")),
             _cell(row.get("description")), _format_ddmmyyyy(meta.get("last_seen") or today),
-            _format_ddmmyyyy(row.get("publication_date") or publication_dates_by_url.get(source_url)),
+            _format_ddmmyyyy(row.get("publication_date") or meta.get("publication_date") or publication_dates_by_url.get(source_url)),
             _cell(row.get("country")), _cell(row.get("region")), _cell(row.get("source_url")),
             _format_ddmmyyyy(meta.get("first_seen")),
             _format_ddmmyyyy(meta.get("last_seen_week") or week_start(meta.get("last_seen") or today)),

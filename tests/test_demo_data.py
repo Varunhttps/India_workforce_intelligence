@@ -29,6 +29,30 @@ class OfflineDemoTests(unittest.TestCase):
         self.assertIsInstance(result[0]["Weeks Seen"], int)
         self.assertEqual(result[0]["Observation Weeks"], "2026-11-09, 2026-11-16")
 
+    def test_loader_exposes_verified_publication_date_in_dd_mm_yyyy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "history.jsonl"
+            path.write_text(json.dumps({
+                "industry": "Manufacturing", "publication_date": "2026-11-24",
+                "problem_type": "Skills shortage",
+            }) + "\n", encoding="utf-8")
+            result = load_demo_findings(path)
+        self.assertEqual(result[0]["Publication Date"], "24-11-2026")
+
+    def test_demo_joins_publication_date_from_source_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            findings_path = Path(tmp) / "findings.jsonl"
+            sources_path = Path(tmp) / "sources.jsonl"
+            url = "https://example.com/legacy"
+            findings_path.write_text(json.dumps({
+                "industry": "Manufacturing", "source_url": url, "problem_type": "Skills gap",
+            }) + "\n", encoding="utf-8")
+            sources_path.write_text(json.dumps({
+                "source_url": url, "publication_date": "2026-11-24",
+            }) + "\n", encoding="utf-8")
+            result = load_demo_findings(findings_path, sources_path)
+        self.assertEqual(result[0]["Publication Date"], "24-11-2026")
+
     def test_accepts_string_weeks_and_skips_bad_json_non_object_records(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "history.jsonl"

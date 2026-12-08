@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from workforce_intelligence.source_history import update_source_history, save_source_history
+from workforce_intelligence.source_history import update_source_history, save_source_history, infer_industry_from_source
 from workforce_intelligence.google_sheets import build_sheet_payloads
 
 
@@ -36,6 +36,35 @@ class SourceHistoryTests(unittest.TestCase):
             later = {**source, "Publisher / Author": ""}
             records = update_source_history([later], path, observed_at="2026-12-01")
             self.assertEqual(records[0]["publisher_author"], "Jane Doe")
+
+    def test_legacy_industry_is_backfilled_from_matching_findings_and_clear_titles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            path.write_text(
+                json.dumps({"source_url": "https://example.com/known", "source_title": "Legacy report",
+                            "industry": None, "first_found_date": "2026-11-20"}) + "\n" +
+                json.dumps({"source_url": "https://example.com/construction-labor-market",
+                            "source_title": "Construction Labor Market Report", "industry": None}) + "\n",
+                encoding="utf-8",
+            )
+            records = update_source_history([], path, historical_findings=[{
+                "source_url": "https://example.com/known", "industry": "Logistics",
+                "publication_date": "2026-11-19",
+            }])
+            by_url = {row["source_url"]: row for row in records}
+            self.assertEqual(by_url["https://example.com/known"]["industry"], "Logistics")
+            self.assertEqual(by_url["https://example.com/known"]["publication_date"], "2026-11-19")
+            self.assertEqual(by_url["https://example.com/construction-labor-market"]["industry"], "Construction")
+
+    def test_clear_cross_industry_and_chemical_sources_are_classified(self):
+        self.assertEqual(infer_industry_from_source("Many Hands", "https://thriveinchaos.ai/blog/many-hands"),
+                         "Cross-industry")
+        self.assertEqual(infer_industry_from_source("In-depth analysis", "https://example.com/electronic-chemicals-materials"),
+                         "Chemicals manufacturing")
+
+    def test_ambiguous_legacy_source_is_explicitly_unclassified_not_guessed(self):
+        self.assertEqual(infer_industry_from_source("Unclear update", "https://example.com/updates/1413773"),
+                         "Unclassified")
 
     def test_migrated_sheet_dates_are_saved_permanently(self):
         with tempfile.TemporaryDirectory() as tmp:

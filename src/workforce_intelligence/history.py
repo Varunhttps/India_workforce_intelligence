@@ -72,6 +72,10 @@ def update_history(findings, history_path, observed_at=None):
             prior["latest_description"] = finding.get("description")
             prior["latest_source_name"] = finding.get("source_name")
             prior["latest_source_url"] = finding.get("source_url")
+            # Preserve newly recovered metadata without erasing an existing value.
+            for field in ("publication_date", "sub_industry", "publisher_author"):
+                if finding.get(field):
+                    prior[field] = finding[field]
             recurring_findings.append({**finding, "history_status": "Recurring",
                                        "weekly_status": "New this week" if prior["first_seen_week"] == current_week else "Recurring this week",
                                        "first_seen": prior["first_seen"], "last_seen": observed,
@@ -86,6 +90,9 @@ def update_history(findings, history_path, observed_at=None):
                     "problem_type": finding.get("problem_type"),
                     "description": finding.get("description"), "country": finding.get("country"),
                     "region": finding.get("region"), "industry": finding.get("industry"),
+                    "sub_industry": finding.get("sub_industry"),
+                    "publication_date": finding.get("publication_date"),
+                    "publisher_author": finding.get("publisher_author"),
                     "source_name": finding.get("source_name"), "source_url": finding.get("source_url"),
                     "source_platform": finding.get("source_platform")}
             existing[key] = item

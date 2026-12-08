@@ -22,6 +22,22 @@ class HistoryTests(unittest.TestCase):
             self.assertEqual(second["recurring"][0]["weekly_status"], "Recurring this week")
             self.assertEqual(second["recurring"][0]["weeks_seen"], ["2026-11-09", "2026-11-16"])
 
+    def test_publication_date_is_persisted_and_backfilled_on_recurring_findings(self):
+        finding = {"problem_type": "Skills shortage", "description": "Plants report unfilled roles",
+                   "industry": "Manufacturing", "publication_date": "2026-11-24",
+                   "source_url": "https://example.org/dated"}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "history.jsonl"
+            update_history([finding], path, observed_at="2026-11-25")
+            stored = __import__("json").loads(path.read_text(encoding="utf-8").strip())
+            self.assertEqual(stored["publication_date"], "2026-11-24")
+            # A legacy row without a date gains it when the source is observed again.
+            stored.pop("publication_date")
+            path.write_text(__import__("json").dumps(stored) + "\n", encoding="utf-8")
+            update_history([finding], path, observed_at="2026-12-02")
+            refreshed = __import__("json").loads(path.read_text(encoding="utf-8").strip())
+            self.assertEqual(refreshed["publication_date"], "2026-11-24")
+
     def test_week_start_is_monday(self):
         self.assertEqual(week_start("2026-11-19"), "2026-11-16")
 

@@ -133,6 +133,19 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
                 self.assertEqual(source_row["Publication Date"], "20-11-2026")
                 self.assertEqual(research_row["Publication Date"], "20-11-2026")
 
+    def test_current_finding_uses_historical_publication_date_when_current_value_is_missing(self):
+        url = "https://example.com/date-recovery"
+        finding = {
+            "problem_type": "Skills gap", "description": "Manufacturers report a skills gap",
+            "industry": "Manufacturing", "source_name": "Workforce report", "source_url": url,
+        }
+        historical = {**finding, "publication_date": "2026-11-20"}
+        payloads = build_sheet_payloads(
+            [finding], [], research_date="2026-12-02", history_records=[historical],
+        )
+        research_row = dict(zip(payloads["Market Research"][0], payloads["Market Research"][1]))
+        self.assertEqual(research_row["Publication Date"], "20-11-2026")
+
     def test_compact_historical_dates_and_observation_weeks_are_dd_mm_yyyy(self):
         payloads = build_sheet_payloads(
             [], [], research_date="24112026",

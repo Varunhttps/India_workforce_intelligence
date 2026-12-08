@@ -71,7 +71,7 @@ def _safe_error_summary(exc):
 
 
 
-def _backfill_legacy_source_titles(records, raw_dir, max_attempts=10):
+def _backfill_legacy_source_titles(records, raw_dir, max_attempts=25):
     """Backfill missing titles, publisher/author and publication dates for a bounded batch."""
     generic = {"", "source", "previously collected source"}
     ignored = generic | {"linkedin", "facebook", "instagram", "sign in", "log in", "login", "access denied"}

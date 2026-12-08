@@ -72,6 +72,18 @@ class ExtractionTests(unittest.TestCase):
         rows=parse_extraction_response(response,metadata,source_text="Manufacturing employers report production vacancies.")
         self.assertEqual(rows[0]["industry"],"Manufacturing")
 
+    def test_missing_industry_uses_only_a_verified_non_manufacturing_search_sector(self):
+        metadata = {"title": "Logistics report", "url": "https://example.org/logistics",
+                    "industry": "Logistics"}
+        source_text = "Logistics employers report warehouse staffing shortages."
+        response = json.dumps({"findings": [{
+            "problem_type": "Staffing shortage", "description": "Logistics employers report staffing shortages.",
+            "supporting_quote": "Logistics employers report warehouse staffing shortages.",
+            "industry": None,
+        }]})
+        rows = parse_extraction_response(response, metadata, source_text=source_text)
+        self.assertEqual(rows[0]["industry"], "Logistics")
+
     def test_country_must_be_explicitly_supported_by_source(self):
         metadata={"title":"Report","url":"https://example.org/report","industry":"Manufacturing"}
         response=json.dumps({"findings":[{"problem_type":"Shortage","description":"Manufacturers report vacancies.","supporting_quote":"Manufacturers in Germany's Bavaria region report vacancies.","industry":"Manufacturing","country":"Germany","region":"Bavaria"}]})
