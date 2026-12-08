@@ -5,6 +5,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY_PATH = ROOT / "data" / "findings_history.jsonl"
+SOURCE_HISTORY_PATH = ROOT / "data" / "source_history.jsonl"
 
 
 def _display_date(value):
@@ -49,9 +50,22 @@ def _observation_weeks(value, fallback_dates=None):
                 continue
     return sorted(weeks)
 
-def load_demo_findings(path=HISTORY_PATH):
-    """Load committed research history as a read-only demo snapshot."""
+def load_demo_findings(path=HISTORY_PATH, source_history_path=SOURCE_HISTORY_PATH):
+    """Load committed findings and source metadata as a read-only demo snapshot."""
     records = []
+    source_metadata = {}
+    source_path = Path(source_history_path)
+    if source_path.exists():
+        with source_path.open("r", encoding="utf-8") as source_stream:
+            for line in source_stream:
+                if not line.strip():
+                    continue
+                try:
+                    source = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(source, dict) and source.get("source_url"):
+                    source_metadata[source["source_url"]] = source
     path = Path(path)
     if not path.exists():
         return records
@@ -69,6 +83,7 @@ def load_demo_findings(path=HISTORY_PATH):
                 item.get("weeks_seen"),
                 fallback_dates=[item.get("first_seen_week"), item.get("last_seen_week"), item.get("first_seen"), item.get("last_seen")],
             )
+            source = source_metadata.get(item.get("source_url") or "", {})
             records.append({
                 "Industry": item.get("industry") or "Uncategorized",
                 "Sub-industry": item.get("sub_industry") or "",
@@ -79,7 +94,7 @@ def load_demo_findings(path=HISTORY_PATH):
                 "Source Name": item.get("source_name") or "",
                 "Source URL": item.get("source_url") or "",
                 "Source Platform": item.get("source_platform") or "Web",
-                "Publication Date": _display_date(item.get("publication_date")),
+                "Publication Date": _display_date(item.get("publication_date") or source.get("publication_date")),
                 "First Seen": item.get("first_seen") or "",
                 "Last Seen": item.get("last_seen") or "",
                 "Observation Weeks": ", ".join(weeks),
