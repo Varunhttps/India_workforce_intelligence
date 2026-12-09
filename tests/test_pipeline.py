@@ -39,7 +39,7 @@ class PipelineTests(unittest.TestCase):
                     "source_name": "Old report",
                     "source_url": "https://example.org/old",
                     "source_platform": "Web",
-                }) + "\\n",
+                }) + "\n",
                 encoding="utf-8",
             )
             result = run_research(
@@ -101,7 +101,7 @@ class PipelineTests(unittest.TestCase):
     def test_empty_discovery_aborts_without_changing_existing_history(self, discover):
         with tempfile.TemporaryDirectory() as tmp:
             history = Path(tmp) / "history.jsonl"
-            original = json.dumps({"finding_key": "keep-me", "source_url": "https://example.org/old"}) + "\\n"
+            original = json.dumps({"finding_key": "keep-me", "source_url": "https://example.org/old"}) + "\n"
             history.write_text(original, encoding="utf-8")
             sources = Path(tmp) / "sources.jsonl"
             with self.assertRaisesRegex(RuntimeError, "No sources discovered"):
