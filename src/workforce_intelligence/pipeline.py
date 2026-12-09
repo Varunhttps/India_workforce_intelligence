@@ -200,6 +200,10 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             )
         source_rows.append(source_row)
 
+    if not sources:
+        logger.error("Research aborted: no sources discovered; cumulative history and publishing are unchanged.")
+        raise RuntimeError("No sources discovered; refusing to update cumulative history or publish.")
+
     source_assessment_counts = {
         "with_findings": sum(row["Relevance status"].startswith("Relevant —") for row in source_rows),
         "no_findings": sum(row["Relevance status"].startswith("Not relevant —") for row in source_rows),

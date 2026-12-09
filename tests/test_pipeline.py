@@ -18,9 +18,17 @@ class DiagnosticExtractor:
 
 class PipelineTests(unittest.TestCase):
     @patch("workforce_intelligence.pipeline.publish_to_google_sheets", return_value="https://docs.google.com/spreadsheets/d/test")
-    @patch("workforce_intelligence.pipeline.discover_sources", return_value=[])
-    def test_google_sheets_publisher_receives_cumulative_history(self, discover, publish):
+    @patch("workforce_intelligence.pipeline.collect_document")
+    @patch("workforce_intelligence.pipeline.discover_sources")
+    def test_google_sheets_publisher_receives_cumulative_history(self, discover, collect, publish):
         with tempfile.TemporaryDirectory() as tmp:
+            document = Path(tmp) / "source.txt"
+            document.write_text("Source text for a test report.", encoding="utf-8")
+            discover.return_value = [{
+                "title": "Current report", "url": "https://example.org/current",
+                "industry": "Manufacturing", "source_platform": "Web",
+            }]
+            collect.return_value = {"local_path": str(document)}
             history = Path(tmp) / "history.jsonl"
             history.write_text(
                 json.dumps({
@@ -35,8 +43,9 @@ class PipelineTests(unittest.TestCase):
                 encoding="utf-8",
             )
             result = run_research(
-                output_dir=tmp, history_path=str(history), publish_google_sheets=True,
-                google_sheet_id="sheet-id", google_service_account_json="{}",
+                output_dir=tmp, extractor=FakeExtractor(), history_path=str(history),
+                publish_google_sheets=True, google_sheet_id="sheet-id",
+                google_service_account_json="{}",
                 source_history_path=str(Path(tmp) / "sources.jsonl"),
             )
             self.assertEqual(result["google_sheet_url"], "https://docs.google.com/spreadsheets/d/test")
@@ -89,17 +98,20 @@ class PipelineTests(unittest.TestCase):
             self.assertFalse(sources.exists())
 
     @patch("workforce_intelligence.pipeline.discover_sources", return_value=[])
-    def test_empty_discovery_does_not_require_gemini_key(self, discover):
+    def test_empty_discovery_aborts_without_changing_existing_history(self, discover):
         with tempfile.TemporaryDirectory() as tmp:
-            result = run_research(
-                output_dir=tmp, history_path=str(Path(tmp) / "history.jsonl"),
-                source_history_path=str(Path(tmp) / "sources.jsonl"),
-            )
-            self.assertEqual(result["sources_discovered"], 0)
-            self.assertEqual(result["source_assessment_counts"], {
-                "with_findings": 0, "no_findings": 0, "unable_to_assess": 0,
-            })
-            self.assertTrue(Path(result["workbook_path"]).exists())
+            history = Path(tmp) / "history.jsonl"
+            original = json.dumps({"finding_key": "keep-me", "source_url": "https://example.org/old"}) + "\n"
+            history.write_text(original, encoding="utf-8")
+            sources = Path(tmp) / "sources.jsonl"
+            with self.assertRaisesRegex(RuntimeError, "No sources discovered"):
+                run_research(
+                    output_dir=tmp, history_path=str(history),
+                    source_history_path=str(sources), publish_google_sheets=True,
+                    google_sheet_id="sheet-id", google_service_account_json="{}",
+                )
+            self.assertEqual(history.read_text(encoding="utf-8"), original)
+            self.assertFalse(sources.exists())
 
     @patch("workforce_intelligence.pipeline.collect_document")
     @patch("workforce_intelligence.pipeline.discover_sources")
