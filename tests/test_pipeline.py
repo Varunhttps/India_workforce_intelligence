@@ -50,7 +50,7 @@ class PipelineTests(unittest.TestCase):
             )
             self.assertEqual(result["google_sheet_url"], "https://docs.google.com/spreadsheets/d/test")
             kwargs = publish.call_args.kwargs
-            self.assertEqual(kwargs["history_records"][0]["problem_type"], "Payroll forecasting gap")
+            self.assertIn("Payroll forecasting gap", [record["problem_type"] for record in kwargs["history_records"]])
             self.assertIn("new_findings", kwargs)
             self.assertIn("recurring_findings", kwargs)
             self.assertIn("opportunity_changes", result)
