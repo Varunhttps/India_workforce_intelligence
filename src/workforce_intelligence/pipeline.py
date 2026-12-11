@@ -86,7 +86,7 @@ def _is_low_quality_source_title(title, url=""):
     }
     if lowered in generic or len(value) < 8:
         return True
-    if re.fullmatch(r"[^,]{2,40},?\s+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}", value):
+    if re.fullmatch(r"[^,]{2,40},?\s+\d{1,2}[./-]\d{1,2}[./-]\d{4}", value):
         return True
     if any(term in lowered for term in ("latest news & videos", "latest news and videos", "topic - latest")):
         return True
