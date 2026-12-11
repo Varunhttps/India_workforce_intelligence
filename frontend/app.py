@@ -101,7 +101,9 @@ def _complete_source_register_metadata(sources, findings):
         return frame
 
     def clean(value):
-        return str(value or "").strip()
+        if value is None or pd.isna(value):
+            return ""
+        return str(value).strip()
 
     findings_by_url = {}
     if not findings.empty and "Source URL" in findings.columns:
