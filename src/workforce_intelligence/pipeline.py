@@ -74,7 +74,7 @@ def _safe_error_summary(exc):
 
 def _is_low_quality_source_title(title, url=""):
     """Flag obvious navigation, date-only and placeholder titles for source-page refresh."""
-    value = re.sub(r"\\s+", " ", str(title or "")).strip()
+    value = re.sub(r"\s+", " ", str(title or "")).strip()
     if not value:
         return True
     lowered = value.casefold()
@@ -86,7 +86,7 @@ def _is_low_quality_source_title(title, url=""):
     }
     if lowered in generic or len(value) < 8:
         return True
-    if re.fullmatch(r"[^,]{2,40},?\\s+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}", value):
+    if re.fullmatch(r"[^,]{2,40},?\s+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}", value):
         return True
     if any(term in lowered for term in ("latest news & videos", "latest news and videos", "topic - latest")):
         return True
@@ -97,7 +97,7 @@ def _is_low_quality_source_title(title, url=""):
 
 
 def _usable_page_title(title, url=""):
-    value = re.sub(r"\\s+", " ", str(title or "")).strip()
+    value = re.sub(r"\s+", " ", str(title or "")).strip()
     if len(value) < 8 or len(value) > 300:
         return False
     return not _is_low_quality_source_title(value, url)
