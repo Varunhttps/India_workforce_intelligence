@@ -1,6 +1,8 @@
 """Streamlit frontend for Global Workforce Intelligence."""
 import os
 import sys
+import base64
+import tempfile
 from pathlib import Path
 from datetime import date, timedelta
 
@@ -26,7 +28,17 @@ from frontend.private_access import (
     is_email_allowed,
 )
 
-st.set_page_config(page_title="Global Workforce Intelligence", page_icon="🌍", layout="wide")
+# Load the supplied brand mark as the browser-tab favicon.
+_favicon_b64 = PROJECT_ROOT / "frontend" / "assets" / "favicon.png.base64"
+_favicon_path = Path(tempfile.gettempdir()) / "gwi_custom_favicon.png"
+try:
+    _favicon_bytes = base64.b64decode(_favicon_b64.read_text(encoding="ascii"), validate=True)
+    _favicon_path.write_bytes(_favicon_bytes)
+    _page_icon = str(_favicon_path)
+except (OSError, ValueError):
+    _page_icon = "🌍"
+
+st.set_page_config(page_title="Global Workforce Intelligence", page_icon=_page_icon, layout="wide")
 
 # Private-access gate: Google OIDC and an explicit email allowlist are always required.
 def _allowed_emails():
