@@ -560,7 +560,7 @@ def merge_legacy_source_register_metadata(source_history_records, old_register_v
         ):
             col = columns.get(header)
             value = row[col] if col is not None and len(row) > col else ""
-            if value and not record.get(field):
+            if value:
                 record[field] = value
         records_by_url[url] = record
     return list(records_by_url.values())
