@@ -193,5 +193,17 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertIn("--tavily-api-key", refresh_step)
         self.assertIn("TAVILY_API_KEY must be configured", refresh_step)
 
+    def test_source_register_backfill_is_manual_and_runs_once_when_enabled_on_main(self):
+        workflow_path = ROOT / ".github" / "workflows" / "source-register-backfill.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        header = workflow.split("jobs:", 1)[0]
+        self.assertIn("  workflow_dispatch:", header)
+        self.assertIn("  push:", header)
+        self.assertIn("      - main", header)
+        self.assertIn('      - ".github/workflows/source-register-backfill.yml"', header)
+        self.assertIn("TAVILY_API_KEY: " + "$" + "{{ secrets.TAVILY_API_KEY }}", workflow)
+        self.assertIn("GOOGLE_SHEET_ID: " + "$" + "{{ secrets.GOOGLE_SHEET_ID }}", workflow)
+        self.assertIn("GOOGLE_SERVICE_ACCOUNT_JSON: " + "$" + "{{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}", workflow)
+
 if __name__ == "__main__":
     unittest.main()
