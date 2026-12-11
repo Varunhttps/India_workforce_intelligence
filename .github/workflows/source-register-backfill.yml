@@ -1,5 +1,7 @@
 name: Source register metadata backfill
 
+# Publishes the committed source register metadata to Google Sheets.
+
 on:
   workflow_dispatch:
   push:
