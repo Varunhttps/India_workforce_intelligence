@@ -3,6 +3,8 @@ import json
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from workforce_intelligence.source_history import infer_industry_from_source
+
 ROOT = Path(__file__).resolve().parents[1]
 HISTORY_PATH = ROOT / "data" / "findings_history.jsonl"
 SOURCE_HISTORY_PATH = ROOT / "data" / "source_history.jsonl"
@@ -84,8 +86,12 @@ def load_demo_findings(path=HISTORY_PATH, source_history_path=SOURCE_HISTORY_PAT
                 fallback_dates=[item.get("first_seen_week"), item.get("last_seen_week"), item.get("first_seen"), item.get("last_seen")],
             )
             source = source_metadata.get(item.get("source_url") or "", {})
+            industry = item.get("industry") or source.get("industry")
+            if not industry or industry == "Unclassified":
+                inferred = infer_industry_from_source(item.get("source_name") or source.get("source_title"), item.get("source_url"))
+                industry = inferred if inferred != "Unclassified" else "Needs source review"
             records.append({
-                "Industry": item.get("industry") or "Uncategorized",
+                "Industry": industry,
                 "Sub-industry": item.get("sub_industry") or "",
                 "Identified Problem": item.get("problem_type") or "Unclassified",
                 "Problem Description": item.get("description") or "",
