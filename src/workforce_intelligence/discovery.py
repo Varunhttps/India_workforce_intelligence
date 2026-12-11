@@ -1,4 +1,4 @@
-"""Free, keyless public-source discovery using GDELT with Google News RSS fallback."""
+"""Multi-provider public-source discovery using GDELT, Google News RSS and Tavily."""
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -136,7 +136,67 @@ def _google_rss_discover(client, industry, country, max_results, timeout):
     return candidates
 
 
-def _status_code(exc):
+
+TAVILY_SEARCH_URL = "https://api.tavily.com/search"
+
+
+def _tavily_discover(client, industry, country, api_key, max_results, timeout, time_range="week"):
+    """Retrieve additional workforce sources from Tavily; preserve source-level dates."""
+    if not api_key:
+        return []
+    query = f'{industry} workforce challenges labor shortage skills gap hiring recruitment {country or "global"}'
+    response = client.post(
+        TAVILY_SEARCH_URL,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json={
+            "query": query,
+            "topic": "news",
+            "search_depth": "advanced",
+            "max_results": min(max_results, 20),
+            "include_answer": False,
+            "include_raw_content": False,
+            "include_images": False,
+            "time_range": time_range,
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("results", []), list):
+        raise ValueError("Tavily returned a malformed search response.")
+    candidates = []
+    for item in payload.get("results", []):
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "").strip()
+        if not _valid_candidate_url(url) or _is_google_news_wrapper(url):
+            continue
+        parsed = urlparse(url)
+        score = item.get("score")
+        try:
+            score = float(score) if score is not None else None
+        except (TypeError, ValueError):
+            score = None
+        if score is not None and score < 0.30:
+            continue
+        candidates.append({
+            "industry": industry, "country_searched": country,
+            "title": str(item.get("title") or "").strip() or None,
+            "url": url, "domain": (parsed.hostname or "").lower(),
+            "source_platform": source_platform(url),
+            "source_class": classify_source_domain(parsed.hostname or ""),
+            "snippet": item.get("content"),
+            "search_score": score,
+            "publication_date": item.get("published_date"),
+            "search_published_date": item.get("published_date"),
+            "publisher_author": None,
+            "discovery_provider": "Tavily",
+            "discovered_at": datetime.now(timezone.utc).isoformat(),
+            "discovery_status": "Candidate - not verified",
+        })
+    return candidates
+
+\ndef _status_code(exc):
     return getattr(getattr(exc, "response", None), "status_code", None)
 
 
@@ -165,7 +225,7 @@ def discover_sources(industries, api_key=None, country=None, max_results=8,
     Google News RSS only fills the remaining slots when GDELT yields too few
     results. GDELT is circuit-broken for the rest of the run after a repeated
     429 or a non-retryable client response, avoiding a burst of failed calls.
-    The API-key argument remains for backwards compatibility and is unused.
+    Tavily adds a second discovery stream when TAVILY_API_KEY is configured.\n    Results are URL-deduplicated across all providers; publisher collection remains\n    the verification stage before findings enter cumulative history.
     """
     if not 1 <= max_results <= 20:
         raise ValueError("max_results must be between 1 and 20.")
