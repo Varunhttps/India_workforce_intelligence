@@ -305,6 +305,11 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
     for source in sources:
         url = source.get("Source URL")
         prior = source_history_by_url.get(url, {})
+        # The cumulative source history is refreshed from publisher page metadata;
+        # prefer its corrected title over an older discovery/search-result title.
+        historical_title = prior.get("source_title") or prior.get("Source title")
+        if url and historical_title and str(historical_title).strip():
+            source["Source title"] = historical_title
         if url and not (source.get("Publisher / Author") or source.get("publisher_author")):
             source["Publisher / Author"] = prior.get("publisher_author") or prior.get("Publisher / Author") or ""
         if url and not (source.get("Publication date") or source.get("publication_date")):
