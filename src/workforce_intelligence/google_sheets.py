@@ -529,6 +529,43 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
     }
 
 
+def merge_legacy_source_register_metadata(source_history_records, old_register_values):
+    """Preserve existing Source Register metadata while preferring known history values."""
+    records_by_url = {
+        record.get("source_url") or record.get("Source URL"): dict(record)
+        for record in (source_history_records or [])
+        if record.get("source_url") or record.get("Source URL")
+    }
+    if not old_register_values:
+        return list(records_by_url.values())
+
+    headers = old_register_values[0]
+    columns = {name: headers.index(name) for name in (
+        "Source URL", "Access Date", "Industry", "Publication Date", "Publisher / Author"
+    ) if name in headers}
+    url_col = columns.get("Source URL")
+    if url_col is None:
+        return list(records_by_url.values())
+
+    for row in old_register_values[1:]:
+        if len(row) <= url_col or not row[url_col]:
+            continue
+        url = row[url_col]
+        record = records_by_url.get(url, {"source_url": url})
+        for header, field in (
+            ("Access Date", "first_found_date"),
+            ("Industry", "industry"),
+            ("Publication Date", "publication_date"),
+            ("Publisher / Author", "publisher_author"),
+        ):
+            col = columns.get(header)
+            value = row[col] if col is not None and len(row) > col else ""
+            if value and not record.get(field):
+                record[field] = value
+        records_by_url[url] = record
+    return list(records_by_url.values())
+
+
 def publish_to_google_sheets(findings, sources, spreadsheet_id=None, service_account_json=None,
                              new_findings=None, recurring_findings=None, history_records=None,
                              source_history_records=None, source_history_path=None):
@@ -544,31 +581,9 @@ def publish_to_google_sheets(findings, sources, spreadsheet_id=None, service_acc
         old_register = spreadsheet.worksheet("Source Register").get_all_values()
     except gspread.WorksheetNotFound:
         old_register = []
-    legacy_by_url = {}
-    if old_register:
-        headers = old_register[0]
-        if "Source URL" in headers:
-            url_col = headers.index("Source URL")
-            date_col = headers.index("Access Date") if "Access Date" in headers else None
-            for row in old_register[1:]:
-                if len(row) <= url_col or not row[url_col]:
-                    continue
-                url = row[url_col]
-                access_date = row[date_col] if date_col is not None and len(row) > date_col else ""
-                legacy_by_url[url] = access_date
-    records_by_url = {record.get("source_url") or record.get("Source URL"): dict(record)
-                       for record in (source_history_records or [])
-                       if record.get("source_url") or record.get("Source URL")}
-    # Bootstrap from the live sheet. Existing nonblank dates remain unchanged;
-    # blank legacy dates remain blank rather than being falsely dated today.
-    for url, access_date in legacy_by_url.items():
-        record = records_by_url.get(url, {"source_url": url})
-        if access_date:
-            record["first_found_date"] = access_date
-        else:
-            record.setdefault("first_found_date", "")
-        records_by_url[url] = record
-    migrated_records = list(records_by_url.values())
+    # Keep existing sheet metadata for legacy URLs while using cumulative history
+    # to fill blanks. Never replace a known value with an empty history field.
+    migrated_records = merge_legacy_source_register_metadata(source_history_records, old_register)
     if source_history_path:
         save_source_history(migrated_records, source_history_path)
     # Delete the obsolete worksheet requested for removal from the workbook.
