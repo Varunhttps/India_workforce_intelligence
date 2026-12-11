@@ -59,20 +59,13 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Explore existing source pages and recover remaining dates with Tavily
-        env:
-          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      - name: Refresh source metadata from publisher pages
         run: |
           set -euo pipefail
-          if [ -z "${TAVILY_API_KEY:-}" ]; then
-            echo "Repository secret TAVILY_API_KEY must be configured to run Tavily date recovery." >&2
-            exit 1
-          fi
           PYTHONPATH=src python -m workforce_intelligence.source_metadata_backfill \
             --source-history-path data/source_history.jsonl \
             --raw-dir research_output/raw_documents \
-            --max-attempts 151 \
-            --tavily-api-key "$TAVILY_API_KEY"
+            --max-attempts 151
       - name: Publish source metadata and cumulative findings to Google Sheets
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
