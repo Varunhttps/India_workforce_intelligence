@@ -19,6 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from workforce_intelligence.dashboard_filters import industry_options, filter_frames_by_industry, weekly_statuses
 from workforce_intelligence.skill_trends import analyze_skill_trends
 from workforce_intelligence.manager_actions import recommend_manager_actions
+from workforce_intelligence.source_history import infer_industry_from_source
 from frontend.private_access import (
     parse_allowed_emails,
     missing_auth_keys as missing_auth_settings,
@@ -85,6 +86,56 @@ def _display_dates(frame, columns):
         if column in frame.columns:
             parsed = _parse_date_series(frame[column])
             frame[column] = parsed.dt.strftime("%d-%m-%Y").where(parsed.notna(), frame[column])
+    return frame
+
+
+
+def _complete_source_register_metadata(sources, findings):
+    """Fill display-only source metadata from matching findings and clear title/URL signals.
+
+    Publication dates are copied only from explicit publication-date fields. Access,
+    discovery, and first-found dates are deliberately never substituted.
+    """
+    frame = sources.copy()
+    if frame.empty:
+        return frame
+
+    def clean(value):
+        if value is None or pd.isna(value):
+            return ""
+        return str(value).strip()
+
+    findings_by_url = {}
+    if not findings.empty and "Source URL" in findings.columns:
+        for _, row in findings.iterrows():
+            url = clean(row.get("Source URL"))
+            if not url:
+                continue
+            entry = findings_by_url.setdefault(url, {"industries": set(), "dates": set()})
+            industry = clean(row.get("Industry"))
+            publication_date = clean(row.get("Publication Date"))
+            if industry:
+                entry["industries"].add(industry)
+            if publication_date:
+                entry["dates"].add(publication_date)
+
+    for index, row in frame.iterrows():
+        url = clean(row.get("Source URL"))
+        metadata = findings_by_url.get(url, {})
+        current_industry = clean(row.get("Industry"))
+        if not current_industry:
+            matching = metadata.get("industries", set())
+            if len(matching) == 1:
+                frame.at[index, "Industry"] = next(iter(matching))
+            else:
+                inferred = infer_industry_from_source(row.get("Source Title"), url)
+                frame.at[index, "Industry"] = inferred if inferred != "Unclassified" else "Needs source review"
+
+        current_date = clean(row.get("Publication Date"))
+        if not current_date:
+            matching_dates = metadata.get("dates", set())
+            if len(matching_dates) == 1:
+                frame.at[index, "Publication Date"] = next(iter(matching_dates))
     return frame
 
 
@@ -217,7 +268,7 @@ else:
         data = filter_frames_by_industry(data, selected_industry)
         st.caption("The selected industry filter applies to tables and metrics with industry data; source-register rows without an industry remain visible.")
     findings = data["Market Research"].copy()
-    sources = data["Source Register"]
+    sources = _complete_source_register_metadata(data["Source Register"], findings)
     insights = data["Market Insights & Trends"]
     weekly_status = weekly_statuses(findings, current_week=week_start().isoformat())
 
@@ -264,7 +315,7 @@ else:
             else:
                 columns = [c for c in [
                     "Industry", "Sub-industry", "Identified Problem", "Problem Description", "Country",
-                    "Region", "Source URL"
+                    "Region", "Publication Date", "Source URL"
                 ] if c in frame.columns]
                 weekly_display = _display_dates(frame[columns], ["First Seen", "Latest Week", "Last Seen", "Research Date", "Publication Date", "Access Date"])
                 st.dataframe(weekly_display, use_container_width=True, hide_index=True)
