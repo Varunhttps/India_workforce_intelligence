@@ -71,7 +71,7 @@ class SourceRegisterMetadataTests(unittest.TestCase):
                 {"source_url": "https://example.com/manufacturing-report", "industry": "Healthcare"},
                 {"source_url": "https://example.com/manufacturing-report", "industry": "Education"},
             ]
-            history.write_text("".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8")
+            history.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
             sources = pd.DataFrame([{
                 "Source Title": "Manufacturing report",
                 "Source URL": "https://example.com/manufacturing-report",
