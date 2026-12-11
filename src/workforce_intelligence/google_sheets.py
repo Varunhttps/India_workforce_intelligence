@@ -14,7 +14,7 @@ import gspread
 from .history import week_start
 from .trend_analysis import analyze_weekly_trends
 from .records import deduplicate_findings
-from .source_history import save_source_history
+from .source_history import save_source_history, infer_industry_from_source
 
 SHEET_HEADERS = {
     "Source Register": [
@@ -301,7 +301,14 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
         if record.get("source_url") or record.get("Source URL")
     }
     source_dates = {record.get("source_url") or record.get("Source URL"): record.get("first_found_date") for record in source_history_records}
-    # Populate missing publisher/author values from cumulative metadata without replacing current values.
+    finding_industries_by_url = {}
+    for finding in normalized:
+        url = finding.get("source_url") or ""
+        industry = str(finding.get("industry") or "").strip()
+        if url and industry and industry.casefold() != "unclassified":
+            finding_industries_by_url.setdefault(url, set()).add(industry)
+    # Populate missing source metadata from URL-matched history/findings. The
+    # source register must use the same industry already stored for that URL.
     for source in sources:
         url = source.get("Source URL")
         prior = source_history_by_url.get(url, {})
@@ -317,6 +324,21 @@ def build_sheet_payloads(findings, sources, research_date=None, history_records=
                 prior.get("publication_date") or prior.get("Publication Date")
                 or prior.get("Publication date") or ""
             )
+        if url and not (source.get("Industry searched") or source.get("Industry")):
+            historical_industry = str(prior.get("industry") or prior.get("Industry") or "").strip()
+            if historical_industry and historical_industry.casefold() not in {"unclassified", "needs source review"}:
+                source["Industry searched"] = historical_industry
+            else:
+                finding_industries = finding_industries_by_url.get(url, set())
+                if len(finding_industries) == 1:
+                    source["Industry searched"] = next(iter(finding_industries))
+                elif len(finding_industries) > 1:
+                    source["Industry searched"] = "Needs source review"
+                else:
+                    inferred_industry = infer_industry_from_source(source.get("Source title"), url)
+                    source["Industry searched"] = (
+                        inferred_industry if inferred_industry != "Unclassified" else "Needs source review"
+                    )
     known_urls = {s.get("Source URL") for s in sources if s.get("Source URL")}
     # Ensure every finding is represented in the Source Register, even when
     # the separately collected source metadata list omitted it.

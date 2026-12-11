@@ -387,5 +387,58 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertEqual(row["Source Title"], "Publisher's actual article title")
         self.assertEqual(row["Publication Date"], "20-11-2026")
 
+    def test_source_register_backfills_blank_industry_from_matching_source_history(self):
+        url = "https://example.com/logistics-workforce-report"
+        payloads = build_sheet_payloads(
+            [], [{
+                "Source title": "Logistics workforce report",
+                "Source URL": url,
+                "Source platform": "Web",
+                "Industry searched": "",
+            }],
+            research_date="2026-12-11",
+            source_history_records=[{
+                "source_url": url,
+                "source_title": "Logistics workforce report",
+                "industry": "Logistics",
+                "publication_date": "2026-11-20",
+            }],
+        )
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Industry"], "Logistics")
+        self.assertEqual(row["Publication Date"], "20-11-2026")
+
+    def test_source_register_backfills_blank_industry_from_unique_matching_findings(self):
+        url = "https://example.com/aerospace-workforce-report"
+        payloads = build_sheet_payloads(
+            [{
+                "source_name": "Aerospace workforce report",
+                "source_url": url,
+                "industry": "Aerospace manufacturing",
+                "problem_type": "Skills shortage",
+            }],
+            [{
+                "Source title": "Aerospace workforce report",
+                "Source URL": url,
+                "Source platform": "Web",
+                "Industry searched": "",
+            }],
+        )
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Industry"], "Aerospace manufacturing")
+
+    def test_source_register_flags_industry_when_no_evidence_supports_a_classification(self):
+        url = "https://example.com/ambiguous-update"
+        payloads = build_sheet_payloads(
+            [], [{
+                "Source title": "Company update",
+                "Source URL": url,
+                "Source platform": "Web",
+                "Industry searched": "",
+            }],
+        )
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Industry"], "Needs source review")
+
 if __name__ == "__main__":
     unittest.main()
