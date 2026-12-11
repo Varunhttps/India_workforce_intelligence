@@ -368,5 +368,24 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         self.assertEqual(by_url["https://example.com/new"]["publication_date"], "2026-11-18")
         self.assertEqual(by_url["https://example.com/new"]["first_found_date"], "22-11-2026")
 
+    def test_verified_source_history_title_and_publication_date_override_stale_current_row(self):
+        url = "https://example.com/source-title-refresh"
+        current_sources = [{
+            "Source title": "Old discovery headline", "Source URL": url,
+            "Source platform": "Web", "Industry searched": "Manufacturing",
+        }]
+        source_history = [{
+            "source_url": url, "source_title": "Publisher's actual article title",
+            "source_platform": "Web", "industry": "Manufacturing",
+            "publication_date": "2026-11-20", "first_found_date": "2026-11-24",
+        }]
+        payloads = build_sheet_payloads(
+            [], current_sources, research_date="2026-12-11",
+            source_history_records=source_history,
+        )
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Source Title"], "Publisher's actual article title")
+        self.assertEqual(row["Publication Date"], "20-11-2026")
+
 if __name__ == "__main__":
     unittest.main()
