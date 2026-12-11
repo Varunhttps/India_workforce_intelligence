@@ -313,7 +313,7 @@ else:
             else:
                 columns = [c for c in [
                     "Industry", "Sub-industry", "Identified Problem", "Problem Description", "Country",
-                    "Region", "Source URL"
+                    "Region", "Publication Date", "Source URL"
                 ] if c in frame.columns]
                 weekly_display = _display_dates(frame[columns], ["First Seen", "Latest Week", "Last Seen", "Research Date", "Publication Date", "Access Date"])
                 st.dataframe(weekly_display, use_container_width=True, hide_index=True)
