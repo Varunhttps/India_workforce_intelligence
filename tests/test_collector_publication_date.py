@@ -1,5 +1,5 @@
 import unittest
-from workforce_intelligence.collector import _extract_publication_date, _extract_page_title, _extract_publisher_author
+from workforce_intelligence.collector import _extract_publication_date, _extract_page_title, _extract_publisher_author, _extract_pdf_metadata
 
 
 class PublicationDateExtractionTests(unittest.TestCase):
@@ -57,6 +57,24 @@ class PublicationDateExtractionTests(unittest.TestCase):
         html = b'<html><body>Workforce outlook 2026. Some text about staffing.</body></html>'
         self.assertIsNone(_extract_publication_date(html))
 
+
+    def test_reads_pdf_title_and_author_but_not_creation_date_as_publication_date(self):
+        import pymupdf
+        from workforce_intelligence.collector import _extract_labeled_publication_date
+        doc = pymupdf.open()
+        page = doc.new_page()
+        page.insert_text((72, 72), "Workforce report contents")
+        doc.set_metadata({
+            "title": "Actual PDF Workforce Report",
+            "author": "Research Publisher",
+            "creationDate": "D:20261124000000",
+        })
+        payload = doc.tobytes()
+        doc.close()
+        metadata = _extract_pdf_metadata(payload)
+        self.assertEqual(metadata["title"], "Actual PDF Workforce Report")
+        self.assertEqual(metadata["author"], "Research Publisher")
+        self.assertIsNone(_extract_labeled_publication_date("Workforce report contents"))
 
 if __name__ == "__main__":
     unittest.main()
