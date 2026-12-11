@@ -366,6 +366,23 @@ def _extract_publication_date(html_bytes, headers=None):
     return None
 
 
+def _extract_pdf_metadata(data):
+    """Read descriptive PDF title/author metadata; creation timestamps are not publication dates."""
+    if fitz is None:
+        return {"title": None, "author": None}
+    doc = fitz.open(stream=data, filetype="pdf")
+    try:
+        metadata = doc.metadata or {}
+        def clean(value):
+            value = re.sub(r"\s+", " ", str(value or "")).strip()
+            if not value or value.casefold() in {"untitled", "document", "microsoft word", "pdf"}:
+                return None
+            return value[:300]
+        return {"title": clean(metadata.get("title")), "author": clean(metadata.get("author"))}
+    finally:
+        doc.close()
+
+
 def _extract_pdf(data):
     if fitz is None:
         raise RuntimeError("Install PyMuPDF to extract PDF documents.")
@@ -450,9 +467,10 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
             is_pdf = content_type == "application/pdf" or urlparse(final_url).path.lower().endswith(".pdf") or data[:5] == b"%PDF-"
             if not is_pdf and content_type not in {"text/html", "application/xhtml+xml", ""}:
                 raise ValueError(f"Unsupported source content type: {content_type or 'unknown'}")
+            pdf_metadata = _extract_pdf_metadata(data) if is_pdf else {}
             publication_date = None if is_pdf else _extract_publication_date(data, response.headers)
-            page_title = None if is_pdf else _extract_page_title(data)
-            publisher_author = None if is_pdf else _extract_publisher_author(data)
+            page_title = pdf_metadata.get("title") if is_pdf else _extract_page_title(data)
+            publisher_author = pdf_metadata.get("author") if is_pdf else _extract_publisher_author(data)
             text = _extract_pdf(data) if is_pdf else _extract_html(data, final_url)
             if is_pdf:
                 publication_date = _extract_labeled_publication_date(text)

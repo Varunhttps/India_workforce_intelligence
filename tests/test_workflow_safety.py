@@ -169,5 +169,18 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertNotIn("permissions:", header)
 
 
+    def test_publisher_metadata_refresh_runs_before_validation_and_sheet_publish(self):
+        workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+        research_job = _job_block(workflow, "weekly-research")
+        refresh_step = "      - name: Refresh source titles and publication dates from publisher pages"
+        validate_step = "      - name: Validate generated history files"
+        sheet_step = "      - name: Publish validated research to Google Sheets"
+        self.assertIn(refresh_step, research_job)
+        self.assertIn("python -m workforce_intelligence.source_metadata_backfill", research_job)
+        self.assertIn("--max-attempts 151", research_job)
+        self.assertLess(research_job.index(refresh_step), research_job.index(validate_step))
+        self.assertLess(research_job.index(refresh_step), research_job.index(sheet_step))
+        self.assertIn("    timeout-minutes: 120", research_job)
+
 if __name__ == "__main__":
     unittest.main()
