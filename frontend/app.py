@@ -106,7 +106,7 @@ def _clean_source_register_titles(frame):
             title = str(row.get(title_col) or "").strip()
             url = str(row.get(url_col) or "")
             lowered = title.casefold()
-            date_only = bool(re.fullmatch(r"[^,]{2,40},?\\s+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}", title))
+            date_only = bool(re.fullmatch(r"[^,]{2,40},?\s+\d{1,2}[./-]\d{1,2}[./-]\d{4}", title))
             category_title = any(term in lowered for term in (
                 "latest news & videos", "latest news and videos", "topic - latest",
             ))
@@ -114,10 +114,10 @@ def _clean_source_register_titles(frame):
                 return title
             path = (urlparse(url).path or "").strip("/")
             slug = path.split("/")[-1] if path else ""
-            slug = re.sub(r"\\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
+            slug = re.sub(r"\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
             slug = re.sub(r"[-_]+", " ", slug)
-            slug = re.sub(r"\\b\\d{3,}\\b", "", slug)
-            slug = re.sub(r"\\s+", " ", slug).strip()
+            slug = re.sub(r"\b\d{3,}\b", "", slug)
+            slug = re.sub(r"\s+", " ", slug).strip()
             if slug and slug.casefold() not in {"post", "posts", "pulse", "article", "news", "latest", "search", "publications"}:
                 return slug[:1].upper() + slug[1:]
             return "LinkedIn post" if "linkedin.com" in url else "Source title unavailable"
