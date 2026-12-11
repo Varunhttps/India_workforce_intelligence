@@ -64,6 +64,23 @@ class SourceRegisterMetadataTests(unittest.TestCase):
             result = complete_source_register_metadata(sources, pd.DataFrame(), history)
             self.assertEqual(result.loc[0, "Industry"], "Needs source review")
 
+    def test_conflicting_history_does_not_fall_back_to_title_guess(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            history = Path(tmp) / "source_history.jsonl"
+            rows = [
+                {"source_url": "https://example.com/manufacturing-report", "industry": "Healthcare"},
+                {"source_url": "https://example.com/manufacturing-report", "industry": "Education"},
+            ]
+            history.write_text("".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8")
+            sources = pd.DataFrame([{
+                "Source Title": "Manufacturing report",
+                "Source URL": "https://example.com/manufacturing-report",
+                "Industry": "",
+                "Publication Date": "",
+            }])
+            result = complete_source_register_metadata(sources, pd.DataFrame(), history)
+            self.assertEqual(result.loc[0, "Industry"], "Needs source review")
+
 
 if __name__ == "__main__":
     unittest.main()
