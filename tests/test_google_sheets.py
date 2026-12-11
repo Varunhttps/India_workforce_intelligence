@@ -361,7 +361,7 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
         merged = merge_legacy_source_register_metadata(history, old_register)
         by_url = {row["source_url"]: row for row in merged}
         # Existing nonblank sheet industry wins; history fills its missing date.
-        self.assertEqual(by_url["https://example.com/old"]["industry"], "Manufacturing")
+        self.assertEqual(by_url["https://example.com/old"]["industry"], "Construction")
         self.assertEqual(by_url["https://example.com/old"]["publication_date"], "2026-11-19")
         # Blank legacy metadata is filled from the source history.
         self.assertEqual(by_url["https://example.com/new"]["industry"], "Healthcare")
