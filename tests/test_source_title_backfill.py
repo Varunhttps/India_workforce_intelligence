@@ -40,9 +40,10 @@ class LegacySourceTitleBackfillTests(unittest.TestCase):
         from datetime import date
         records = [
             {"source_url": "https://example.org/checked", "source_title": "Known", "source_platform": "Web",
-             "publisher_author": "Publisher", "publication_date_checked_at": date.today().isoformat()},
+             "publisher_author": "Publisher", "publication_date_checked_at": date.today().isoformat(),
+             "source_title_checked_at": date.today().isoformat()},
             {"source_url": "https://example.org/unchecked", "source_title": "Known", "source_platform": "Web",
-             "publisher_author": "Publisher"},
+             "publisher_author": "Publisher", "source_title_checked_at": date.today().isoformat()},
         ]
         calls = []
         def fake_collect(url, raw_dir):
