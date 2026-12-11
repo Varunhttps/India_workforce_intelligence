@@ -173,12 +173,12 @@ def _backfill_legacy_source_titles(records, raw_dir, max_attempts=25):
     return records, updated
 
 def run_research(mode="manufacturing", country_searched=None, max_sources_per_industry=5,
-                 output_dir="research_output", tavily_api_key=None, gemini_api_key=None,
+                 output_dir="research_output", gemini_api_key=None,
                  extractor=None, session=None, history_path=None,
                  publish_google_sheets=False, google_sheet_id=None,
                  google_service_account_json=None, source_history_path=None):
     plan = build_research_plan(mode)
-    sources = discover_sources(plan.industries, api_key=tavily_api_key, country=country_searched,
+    sources = discover_sources(plan.industries, country=country_searched,
                                max_results=max_sources_per_industry, session=session)
     raw_dir = Path(output_dir) / "raw_documents"
     findings, source_rows = [], []
