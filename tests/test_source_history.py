@@ -91,5 +91,43 @@ class SourceHistoryTests(unittest.TestCase):
         self.assertEqual(dict(zip(headers, row))["Access Date"], "20-11-2026")
 
 
+    def test_unverified_discovery_title_does_not_replace_existing_verified_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            path.write_text(json.dumps({
+                "source_url": "https://example.com/report",
+                "source_title": "Publisher's verified report title",
+                "source_platform": "Web",
+                "industry": "Manufacturing",
+                "first_found_date": "2026-11-20",
+            }) + "\\n", encoding="utf-8")
+            updated = update_source_history([{
+                "Source title": "Search result snippet title",
+                "Source URL": "https://example.com/report",
+                "Source platform": "Web",
+                "Industry searched": "Manufacturing",
+                "_title_verified": False,
+            }], path)
+            self.assertEqual(updated[0]["source_title"], "Publisher's verified report title")
+
+    def test_verified_page_title_replaces_previous_source_title(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            path.write_text(json.dumps({
+                "source_url": "https://example.com/report",
+                "source_title": "Old search title",
+                "source_platform": "Web",
+                "industry": "Manufacturing",
+                "first_found_date": "2026-11-20",
+            }) + "\\n", encoding="utf-8")
+            updated = update_source_history([{
+                "Source title": "Publisher's actual report title",
+                "Source URL": "https://example.com/report",
+                "Source platform": "Web",
+                "Industry searched": "Manufacturing",
+                "_title_verified": True,
+            }], path)
+            self.assertEqual(updated[0]["source_title"], "Publisher's actual report title")
+
 if __name__ == "__main__":
     unittest.main()
