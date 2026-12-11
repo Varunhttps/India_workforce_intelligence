@@ -100,7 +100,7 @@ class SourceHistoryTests(unittest.TestCase):
                 "source_platform": "Web",
                 "industry": "Manufacturing",
                 "first_found_date": "2026-11-20",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             updated = update_source_history([{
                 "Source title": "Search result snippet title",
                 "Source URL": "https://example.com/report",
@@ -119,7 +119,7 @@ class SourceHistoryTests(unittest.TestCase):
                 "source_platform": "Web",
                 "industry": "Manufacturing",
                 "first_found_date": "2026-11-20",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             updated = update_source_history([{
                 "Source title": "Publisher's actual report title",
                 "Source URL": "https://example.com/report",
