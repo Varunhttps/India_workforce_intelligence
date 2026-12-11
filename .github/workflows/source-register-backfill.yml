@@ -2,6 +2,11 @@ name: Source register metadata backfill
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/source-register-backfill.yml"
 
 permissions:
   contents: read
