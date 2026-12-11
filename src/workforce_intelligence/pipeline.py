@@ -143,14 +143,14 @@ def _backfill_legacy_source_titles(records, raw_dir, max_attempts=25):
             continue
 
         attempted += 1
-        if needs_title:
-            record["source_title_checked_at"] = date.today().isoformat()
-            updated = True
-        if needs_publication_date:
-            record["publication_date_checked_at"] = date.today().isoformat()
-            updated = True
         try:
             collected = collect_document(url, raw_dir)
+            if needs_title:
+                record["source_title_checked_at"] = date.today().isoformat()
+                updated = True
+            if needs_publication_date:
+                record["publication_date_checked_at"] = date.today().isoformat()
+                updated = True
             page_title = str(collected.get("page_title") or "").strip()
             publisher_author = str(collected.get("publisher_author") or "").strip()
             collected_publication_date = collected.get("publication_date")
