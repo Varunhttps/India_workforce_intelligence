@@ -196,7 +196,8 @@ def _tavily_discover(client, industry, country, api_key, max_results, timeout, t
         })
     return candidates
 
-\ndef _status_code(exc):
+
+def _status_code(exc):
     return getattr(getattr(exc, "response", None), "status_code", None)
 
 
@@ -225,7 +226,9 @@ def discover_sources(industries, api_key=None, country=None, max_results=8,
     Google News RSS only fills the remaining slots when GDELT yields too few
     results. GDELT is circuit-broken for the rest of the run after a repeated
     429 or a non-retryable client response, avoiding a burst of failed calls.
-    Tavily adds a second discovery stream when TAVILY_API_KEY is configured.\n    Results are URL-deduplicated across all providers; publisher collection remains\n    the verification stage before findings enter cumulative history.
+    Tavily adds a second discovery stream when TAVILY_API_KEY is configured.
+    Results are URL-deduplicated across all providers; publisher collection remains
+    the verification stage before findings enter cumulative history.
     """
     if not 1 <= max_results <= 20:
         raise ValueError("max_results must be between 1 and 20.")
