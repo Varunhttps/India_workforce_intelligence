@@ -86,7 +86,11 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
         records[url] = {
             **prior,
             "source_url": url,
-            "source_title": source.get("Source title") or prior.get("source_title"),
+            "source_title": (
+                source.get("Source title")
+                if source.get("_title_verified") or not prior.get("source_title")
+                else prior.get("source_title")
+            ),
             "source_platform": source.get("Source platform") or prior.get("source_platform") or "Web",
             "publisher_author": source.get("Publisher / Author") or prior.get("publisher_author"),
             "industry": source.get("Industry searched") or prior.get("industry")
