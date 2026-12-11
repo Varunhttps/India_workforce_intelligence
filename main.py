@@ -17,7 +17,7 @@ def main():
     result = run_research(
         mode=args.mode, country_searched=args.country_searched,
         max_sources_per_industry=args.max_sources_per_industry,
-        output_dir=args.output_dir, history_path=args.history_path,
+        output_dir=args.output_dir, history_path=args.history_path,\n        tavily_api_key=os.getenv("TAVILY_API_KEY"),
         publish_google_sheets=args.publish_google_sheets,
         google_sheet_id=os.getenv("GOOGLE_SHEET_ID"),
         google_service_account_json=os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON"), source_history_path=args.source_history_path,
