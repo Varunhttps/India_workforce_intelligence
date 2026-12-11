@@ -182,5 +182,16 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertLess(research_job.index(refresh_step), research_job.index(sheet_step))
         self.assertIn("    timeout-minutes: 120", research_job)
 
+    def test_source_metadata_refresh_requires_tavily_before_sheet_publish(self):
+        workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
+        research_job = _job_block(workflow, "weekly-research")
+        refresh_step = research_job.split(
+            "      - name: Refresh source titles and publication dates from publisher pages and Tavily", 1
+        )[1].split("      - name: Validate generated history files", 1)[0]
+        self.assertIn("TAVILY_API_KEY: " + "$" + "{{ secrets.TAVILY_API_KEY }}", refresh_step)
+        self.assertIn("python -m workforce_intelligence.source_metadata_backfill", refresh_step)
+        self.assertIn("--tavily-api-key", refresh_step)
+        self.assertIn("TAVILY_API_KEY must be configured", refresh_step)
+
 if __name__ == "__main__":
     unittest.main()
