@@ -1,5 +1,5 @@
 import unittest
-from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS, _clean_source_title, _format_ddmmyyyy
+from workforce_intelligence.google_sheets import build_sheet_payloads, SHEET_HEADERS, _clean_source_title, _format_ddmmyyyy, merge_legacy_source_register_metadata
 
 
 class GoogleSheetsPayloadTests(unittest.TestCase):
@@ -329,6 +329,44 @@ class GoogleSheetsPayloadTests(unittest.TestCase):
                                         source_history_records=history)
         row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
         self.assertEqual(row["Publisher / Author"], "Example Publisher")
+
+    def test_source_history_backfills_industry_into_sheet_payload(self):
+        url = "https://example.com/industry-backfill"
+        history = [{
+            "source_url": url, "source_title": "Workforce report",
+            "industry": "Healthcare", "publication_date": "2026-11-20",
+            "first_found_date": "2026-11-24",
+        }]
+        payloads = build_sheet_payloads([], [], source_history_records=history)
+        row = dict(zip(payloads["Source Register"][0], payloads["Source Register"][1]))
+        self.assertEqual(row["Industry"], "Healthcare")
+        self.assertEqual(row["Publication Date"], "20-11-2026")
+
+    def test_legacy_register_metadata_is_preserved_and_history_fills_blanks(self):
+        old_register = [
+            ["Source ID", "Source Title", "Source URL", "Source Type",
+             "Publisher / Author", "Industry", "Sub-industry", "Publication Date",
+             "Access Date", "Related Research IDs"],
+            ["SRC-1", "Existing source", "https://example.com/old", "Web",
+             "Old Publisher", "Construction", "", "", "21-11-2026", ""],
+            ["SRC-2", "Blank industry", "https://example.com/new", "Web",
+             "", "", "", "", "22-11-2026", ""],
+        ]
+        history = [
+            {"source_url": "https://example.com/old", "industry": "Manufacturing",
+             "publication_date": "2026-11-19", "first_found_date": "2026-11-20"},
+            {"source_url": "https://example.com/new", "industry": "Healthcare",
+             "publication_date": "2026-11-18"},
+        ]
+        merged = merge_legacy_source_register_metadata(history, old_register)
+        by_url = {row["source_url"]: row for row in merged}
+        # Existing nonblank sheet industry wins; history fills its missing date.
+        self.assertEqual(by_url["https://example.com/old"]["industry"], "Manufacturing")
+        self.assertEqual(by_url["https://example.com/old"]["publication_date"], "2026-11-19")
+        # Blank legacy metadata is filled from the source history.
+        self.assertEqual(by_url["https://example.com/new"]["industry"], "Healthcare")
+        self.assertEqual(by_url["https://example.com/new"]["publication_date"], "2026-11-18")
+        self.assertEqual(by_url["https://example.com/new"]["first_found_date"], "22-11-2026")
 
 if __name__ == "__main__":
     unittest.main()
