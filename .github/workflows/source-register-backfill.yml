@@ -1,0 +1,68 @@
+name: Source register metadata backfill
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt beautifulsoup4 pymupdf trafilatura
+      - name: Run regression tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Validate retained histories
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          from workforce_intelligence.sheet_publisher import load_jsonl_records
+          findings = load_jsonl_records("data/findings_history.jsonl", "findings history")
+          sources = load_jsonl_records("data/source_history.jsonl", "source history")
+          if not findings:
+              raise SystemExit("No findings history; refusing to publish.")
+          if not sources:
+              raise SystemExit("No source history; refusing to publish.")
+          missing_urls = sum(not (row.get("source_url") or row.get("Source URL")) for row in sources)
+          if missing_urls:
+              raise SystemExit(f"{missing_urls} source-history records have no URL.")
+          print(f"Validated {len(findings)} findings and {len(sources)} source records.")
+          PY
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Publish source metadata and cumulative findings to Google Sheets
+        env:
+          GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          for SECRET_NAME in GOOGLE_SHEET_ID GOOGLE_SERVICE_ACCOUNT_JSON; do
+            if [ -z "${!SECRET_NAME}" ]; then
+              echo "Repository secret $SECRET_NAME must be configured." >&2
+              exit 1
+            fi
+          done
+          PYTHONPATH=src python -m workforce_intelligence.sheet_publisher \
+            --history-path data/findings_history.jsonl \
+            --source-history-path data/source_history.jsonl
