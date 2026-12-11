@@ -75,5 +75,40 @@ class LegacySourceTitleBackfillTests(unittest.TestCase):
         self.assertEqual(result[3]["source_title"], "Known title")
 
 
+    def test_refreshes_stale_title_from_publisher_page_metadata(self):
+        from datetime import date, timedelta
+        old_check = (date.today() - timedelta(days=181)).isoformat()
+        records = [{
+            "source_url": "https://example.org/article/dated",
+            "source_title": "Old discovery snippet", "source_platform": "Web",
+            "publisher_author": "Known Publisher", "publication_date": "2026-11-24",
+            "source_title_checked_at": old_check,
+        }]
+        with patch("workforce_intelligence.pipeline.collect_document", return_value={
+            "page_title": "Publisher's Actual Workforce Report Title",
+            "publisher_author": "Known Publisher",
+            "local_path": "/tmp/fake.txt",
+        }):
+            result, changed = _backfill_legacy_source_titles(records, "/tmp/gwi-test", max_attempts=1)
+        self.assertTrue(changed)
+        self.assertEqual(result[0]["source_title"], "Publisher's Actual Workforce Report Title")
+        self.assertEqual(result[0]["source_title_checked_at"], date.today().isoformat())
+
+    def test_does_not_replace_good_title_with_navigation_title(self):
+        from datetime import date, timedelta
+        old_check = (date.today() - timedelta(days=181)).isoformat()
+        records = [{
+            "source_url": "https://example.org/article/dated",
+            "source_title": "A detailed workforce report on manufacturing skills",
+            "source_platform": "Web", "publisher_author": "Known Publisher",
+            "publication_date": "2026-11-24", "source_title_checked_at": old_check,
+        }]
+        with patch("workforce_intelligence.pipeline.collect_document", return_value={
+            "page_title": "Latest News & Videos", "local_path": "/tmp/fake.txt",
+        }):
+            result, changed = _backfill_legacy_source_titles(records, "/tmp/gwi-test", max_attempts=1)
+        self.assertTrue(changed)
+        self.assertEqual(result[0]["source_title"], "A detailed workforce report on manufacturing skills")
+
 if __name__ == "__main__":
     unittest.main()
