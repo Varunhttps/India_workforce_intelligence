@@ -95,12 +95,15 @@ def complete_source_register_metadata(sources, findings, source_history_path=Non
         if not current_industry:
             history_industries = {
                 _clean(item.get("industry")) for item in history_records
-                if _clean(item.get("industry")) and _clean(item.get("industry")).casefold() != "unclassified"
+                if _clean(item.get("industry"))
+                and _clean(item.get("industry")).casefold() not in {"unclassified", "needs source review"}
             }
             finding_industries = findings_by_url.get(key, {}).get("industries", set())
             candidates = history_industries or finding_industries
             if len(candidates) == 1:
                 frame.at[index, "Industry"] = next(iter(candidates))
+            elif len(candidates) > 1:
+                frame.at[index, "Industry"] = "Needs source review"
             else:
                 inferred = infer_industry_from_source(row.get("Source Title"), row.get("Source URL"))
                 frame.at[index, "Industry"] = inferred if inferred != "Unclassified" else "Needs source review"
