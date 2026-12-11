@@ -136,7 +136,7 @@ def _backfill_legacy_source_titles(records, raw_dir, max_attempts=25):
         except ValueError:
             title_check_due = True
 
-        needs_title = _is_low_quality_source_title(title, url) or title_check_due
+        needs_title = title_check_due
         needs_publisher = not publisher
         needs_publication_date = not publication_date and date_check_due
         if not (needs_title or needs_publisher or needs_publication_date) or not url or platform == "linkedin" or attempted >= max_attempts:
@@ -189,7 +189,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
     for source_index, source in enumerate(sources):
         source_row = {
             "Source title": source.get("title"), "Source URL": source.get("url"), "Source platform": source.get("source_platform", "Web"),
-            "Publisher / Author": None,
+            "Publisher / Author": None, "_title_verified": False,
             "Candidate source class (domain heuristic)": source.get("source_class", "Other / unclassified"),
             "Industry searched": source.get("industry"), "Country searched": source.get("country_searched"),
             "Actual geographic scope": None, "Region": None,
@@ -210,6 +210,7 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
             if extracted_title and extracted_title.casefold() not in generic_page_titles and len(extracted_title) > 5:
                 source["title"] = extracted_title
                 source_row["Source title"] = extracted_title
+                source_row["_title_verified"] = True
             source_publication_date = collected.get("publication_date") or source.get("publication_date")
             if source_publication_date:
                 source["publication_date"] = source_publication_date
@@ -280,6 +281,9 @@ def run_research(mode="manufacturing", country_searched=None, max_sources_per_in
                     continue
     source_history_file = source_history_path or "data/source_history.jsonl"
     source_history_records = update_source_history(source_rows, source_history_file, historical_findings=cumulative_history)
+    # Internal provenance flag is consumed by source_history; keep it out of exports.
+    for source_row in source_rows:
+        source_row.pop("_title_verified", None)
     source_history_records, metadata_backfill_changed = _backfill_legacy_source_titles(source_history_records, raw_dir)
     if metadata_backfill_changed:
         save_source_history(source_history_records, source_history_file)
