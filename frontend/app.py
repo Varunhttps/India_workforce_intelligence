@@ -91,28 +91,38 @@ def _display_dates(frame, columns):
 
 
 def _clean_source_register_titles(frame):
-    """Replace generic titles with readable page-slug labels, never the URL itself."""
+    """Replace placeholders, category-page labels and date-only titles with readable URL labels."""
     frame = frame.copy()
     title_col = next((c for c in frame.columns if str(c).strip().casefold() == "source title"), None)
     url_col = next((c for c in frame.columns if str(c).strip().casefold() == "source url"), None)
     if title_col:
-        generic = {"", "source", "previously collected source"}
+        generic = {
+            "", "source", "previously collected source", "source title unavailable",
+            "home", "homepage", "news", "latest news", "publications",
+            "search results", "article", "linkedin", "facebook", "instagram",
+            "sign in", "log in", "login", "access denied",
+        }
         def clean(row):
             title = str(row.get(title_col) or "").strip()
-            if title.casefold() not in generic:
+            url = str(row.get(url_col) or "")
+            lowered = title.casefold()
+            date_only = bool(re.fullmatch(r"[^,]{2,40},?\\s+\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}", title))
+            category_title = any(term in lowered for term in (
+                "latest news & videos", "latest news and videos", "topic - latest",
+            ))
+            if lowered not in generic and not date_only and not category_title:
                 return title
-            path = (urlparse(str(row.get(url_col) or "")).path or "").strip("/")
+            path = (urlparse(url).path or "").strip("/")
             slug = path.split("/")[-1] if path else ""
-            slug = re.sub(r"\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
+            slug = re.sub(r"\\.(html?|pdf|php|aspx?)$", "", slug, flags=re.IGNORECASE)
             slug = re.sub(r"[-_]+", " ", slug)
-            slug = re.sub(r"\b\d{3,}\b", "", slug)
-            slug = re.sub(r"\s+", " ", slug).strip()
-            if slug and slug.casefold() not in {"post", "posts", "pulse", "article"}:
+            slug = re.sub(r"\\b\\d{3,}\\b", "", slug)
+            slug = re.sub(r"\\s+", " ", slug).strip()
+            if slug and slug.casefold() not in {"post", "posts", "pulse", "article", "news", "latest", "search", "publications"}:
                 return slug[:1].upper() + slug[1:]
-            return "LinkedIn post" if "linkedin.com" in str(row.get(url_col) or "") else "Source title unavailable"
+            return "LinkedIn post" if "linkedin.com" in url else "Source title unavailable"
         frame[title_col] = frame.apply(clean, axis=1)
     return frame
-
 
 SHEET_NAMES = ["Source Register", "Market Research", "Market Insights & Trends", "Product Feature Opportunities"]
 LOAD_SHEET_NAMES = [*SHEET_NAMES, "Weekly Trends"]
