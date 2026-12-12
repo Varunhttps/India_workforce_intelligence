@@ -14,6 +14,8 @@ RSS_TERMS = '"workforce shortage" OR "skills gap" OR "hiring difficulties" OR "p
 GDELT_TIMESPANS = {"day": "24h", "week": "1w", "month": "30d", "year": "3m"}
 GDELT_MIN_INTERVAL_SECONDS = 5.0
 GDELT_RATE_LIMIT_BACKOFF_SECONDS = 15.0
+RSS_MIN_INTERVAL_SECONDS = 5.0
+RSS_RATE_LIMIT_BACKOFF_SECONDS = 15.0
 
 
 def source_platform(url):
@@ -160,13 +162,16 @@ def discover_sources(industries, country=None, max_results=8,
                    timeout=45, session=None, time_range="week", min_search_score=0.30,
                    gdelt_request_interval=GDELT_MIN_INTERVAL_SECONDS,
                    gdelt_backoff=GDELT_RATE_LIMIT_BACKOFF_SECONDS,
+                   rss_request_interval=RSS_MIN_INTERVAL_SECONDS,
+                   rss_backoff=RSS_RATE_LIMIT_BACKOFF_SECONDS,
                    clock=time.monotonic, sleeper=time.sleep):
     """Discover public-source leads without API keys.
 
     GDELT is the primary provider, paced to respect its published request guidance.
     Google News RSS only fills the remaining slots when GDELT yields too few
-    results. GDELT is circuit-broken for the rest of the run after a repeated
-    429 or a non-retryable client response, avoiding a burst of failed calls.
+    results. Both providers are paced; each gets one delayed 429 retry and is
+    circuit-broken for the rest of the run after a repeated 429 or non-retryable
+    client response, avoiding bursts of failed calls.
     Results are URL-deduplicated across all providers; publisher collection remains
     the verification stage before findings enter cumulative history.
     """
@@ -174,8 +179,8 @@ def discover_sources(industries, country=None, max_results=8,
         raise ValueError("max_results must be between 1 and 20.")
     if time_range not in GDELT_TIMESPANS:
         raise ValueError("time_range must be day, week, month or year.")
-    if gdelt_request_interval < 0 or gdelt_backoff < 0:
-        raise ValueError("GDELT pacing and backoff must be non-negative.")
+    if min(gdelt_request_interval, gdelt_backoff, rss_request_interval, rss_backoff) < 0:
+        raise ValueError("Provider pacing and backoff values must be non-negative.")
     # Reserve roughly half the requested slots for each independent provider.
     # If one provider under-delivers or fails, the other can fill the remaining slots.
     gdelt_target = (max_results + 1) // 2
@@ -183,7 +188,9 @@ def discover_sources(industries, country=None, max_results=8,
     found = {}
     search_countries = [part.strip() for part in str(country or "").split(",") if part.strip()] or [None]
     last_gdelt_request = None
+    last_rss_request = None
     gdelt_disabled = False
+    rss_disabled = False
     for industry in industries:
         for search_country in search_countries:
             gdelt_candidates = []
@@ -225,13 +232,37 @@ def discover_sources(industries, country=None, max_results=8,
             country_candidates = gdelt_candidates[:gdelt_target]
             if len(country_candidates) < max_results:
                 remaining = max_results - len(country_candidates)
-                try:
-                    rss_candidates = _google_rss_discover(
-                        client, industry, search_country, remaining, timeout
+                rss_candidates = []
+                if not rss_disabled:
+                    last_rss_request = _wait_for_gdelt_slot(
+                        last_rss_request, rss_request_interval, clock, sleeper
                     )
-                except (requests.RequestException, ValueError, ET.ParseError, KeyError, TypeError) as exc:
-                    print(f"Google News RSS discovery unavailable for {industry} ({_provider_error(exc)}).")
-                    rss_candidates = []
+                    try:
+                        rss_candidates = _google_rss_discover(
+                            client, industry, search_country, remaining, timeout
+                        )
+                    except requests.HTTPError as exc:
+                        status = _status_code(exc)
+                        print(f"Google News RSS discovery unavailable for {industry} ({_provider_error(exc)}).")
+                        if status == 429:
+                            if rss_backoff > 0:
+                                sleeper(rss_backoff)
+                            last_rss_request = _wait_for_gdelt_slot(
+                                last_rss_request, rss_request_interval, clock, sleeper
+                            )
+                            try:
+                                rss_candidates = _google_rss_discover(
+                                    client, industry, search_country, remaining, timeout
+                                )
+                            except (requests.RequestException, ValueError, ET.ParseError, KeyError, TypeError) as retry_exc:
+                                print(f"Google News RSS retry failed ({_provider_error(retry_exc)}); disabling RSS for this run.")
+                                rss_disabled = True
+                        elif status is not None and 400 <= status < 500:
+                            rss_disabled = True
+                    except (requests.RequestException, ValueError, ET.ParseError, KeyError, TypeError) as exc:
+                        print(f"Google News RSS discovery unavailable for {industry} ({_provider_error(exc)}).")
+                        if isinstance(exc, ValueError):
+                            rss_disabled = True
                 urls = {item["url"] for item in country_candidates}
                 country_candidates.extend(
                     item for item in rss_candidates if item["url"] not in urls
