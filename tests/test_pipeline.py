@@ -1,6 +1,8 @@
 import tempfile
 import json
 import unittest
+
+import requests
 from pathlib import Path
 from unittest.mock import patch
 from openpyxl import load_workbook
@@ -55,6 +57,36 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("recurring_findings", kwargs)
             self.assertIn("opportunity_changes", result)
             self.assertTrue(result["opportunity_changes"])
+
+    @patch("workforce_intelligence.pipeline.collect_document")
+    @patch("workforce_intelligence.pipeline.discover_sources")
+    def test_partial_source_failure_keeps_successful_findings(self, discover, collect):
+        with tempfile.TemporaryDirectory() as tmp:
+            document = Path(tmp) / "source.txt"
+            document.write_text("Verified workforce research text.", encoding="utf-8")
+            discover.return_value = [
+                {"title": "Unavailable publisher report", "url": "https://unavailable.example/report", "industry": "Manufacturing"},
+                {"title": "Accessible publisher report", "url": "https://accessible.example/report", "industry": "Manufacturing"},
+            ]
+            collect.side_effect = [
+                requests.HTTPError("temporary publisher failure"),
+                {"local_path": str(document)},
+            ]
+            history = Path(tmp) / "history.jsonl"
+            sources = Path(tmp) / "sources.jsonl"
+            result = run_research(
+                output_dir=tmp, extractor=FakeExtractor(),
+                history_path=str(history), source_history_path=str(sources),
+            )
+            self.assertEqual(result["sources_discovered"], 2)
+            self.assertEqual(result["findings_extracted"], 1)
+            self.assertEqual(result["source_assessment_counts"], {
+                "with_findings": 1, "no_findings": 0, "unable_to_assess": 1,
+            })
+            self.assertTrue(history.exists())
+            saved = [json.loads(line) for line in history.read_text(encoding="utf-8").splitlines() if line.strip()]
+            self.assertEqual(len(saved), 1)
+            self.assertEqual(saved[0]["source_url"], "https://accessible.example/report")
 
     def test_safe_error_summary_includes_status_without_raw_message(self):
         class APIError(RuntimeError):
