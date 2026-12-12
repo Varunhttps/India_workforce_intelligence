@@ -4,7 +4,7 @@ import hashlib
 import json
 import random
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import ipaddress
 import socket
