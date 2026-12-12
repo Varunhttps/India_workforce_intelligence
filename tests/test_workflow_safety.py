@@ -203,11 +203,14 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         workflow_path = ROOT / ".github" / "workflows" / "source-register-backfill.yml"
         workflow = workflow_path.read_text(encoding="utf-8")
         publish_job = _job_block(workflow, "publish")
+        validate_job = _job_block(workflow, "validate")
+        self.assertNotIn("contents: write", validate_job)
+        self.assertIn("persist-credentials: false", validate_job)
         self.assertIn("contents: write", publish_job)
         self.assertIn("persist-credentials: true", publish_job)
         self.assertIn("Restore cumulative research history", publish_job)
         self.assertIn("Persist refreshed metadata to cumulative research history", publish_job)
-        self.assertIn('git push origin "HEAD:refs/heads/\\${BRANCH}"', publish_job)
+        self.assertIn('git push origin "HEAD:refs/heads/${BRANCH}"', publish_job)
         self.assertIn("weekly-workforce-research", workflow)
         self.assertLess(
             publish_job.index("Refresh source metadata from publisher pages"),
