@@ -12,6 +12,7 @@ from workforce_intelligence.collector import (
     _PinnedHTTPSConnectionPool,
     _PinnedIPAdapter,
     _validate_public_url,
+    _pace_domain_request,
     collect_document,
 )
 
@@ -145,6 +146,80 @@ class CollectorSafetyTests(unittest.TestCase):
                  patch("workforce_intelligence.collector._validate_public_url", return_value=None):
                 result = collect_document("https://example.org/article", tmp)
         self.assertEqual(result["publisher_author"], "Jane Doe")
+
+
+    def test_retries_transient_503_and_honors_retry_after(self):
+        response = requests.Response()
+        response.status_code = 503
+        response.headers["Retry-After"] = "2"
+        error = requests.HTTPError(response=response)
+        expected = {"local_path": "collected.txt"}
+        sleeps = []
+        with TemporaryDirectory() as tmp, patch(
+            "workforce_intelligence.collector._collect_document_once",
+            side_effect=[error, expected],
+        ) as collect_once:
+            result = collect_document(
+                "https://retry-test.example/article", tmp,
+                max_retries=1, backoff_factor=1, max_backoff=5,
+                min_domain_interval=0, sleeper=sleeps.append,
+                random_source=lambda low, high: 0,
+            )
+        self.assertEqual(result, expected)
+        self.assertEqual(collect_once.call_count, 2)
+        self.assertEqual(sleeps, [2.0])
+
+    def test_does_not_retry_non_transient_403(self):
+        response = requests.Response()
+        response.status_code = 403
+        error = requests.HTTPError(response=response)
+        with TemporaryDirectory() as tmp, patch(
+            "workforce_intelligence.collector._collect_document_once",
+            side_effect=error,
+        ) as collect_once:
+            with self.assertRaises(requests.HTTPError):
+                collect_document(
+                    "https://forbidden-test.example/article", tmp,
+                    max_retries=3, min_domain_interval=0,
+                    sleeper=lambda delay: self.fail("403 must not be retried"),
+                )
+        collect_once.assert_called_once()
+
+    def test_retries_transient_connection_error_with_jitter(self):
+        expected = {"local_path": "collected.txt"}
+        sleeps = []
+        with TemporaryDirectory() as tmp, patch(
+            "workforce_intelligence.collector._collect_document_once",
+            side_effect=[requests.ConnectionError("temporary"), expected],
+        ) as collect_once:
+            result = collect_document(
+                "https://connection-test.example/article", tmp,
+                max_retries=1, backoff_factor=1, max_backoff=5,
+                min_domain_interval=0, sleeper=sleeps.append,
+                random_source=lambda low, high: high,
+            )
+        self.assertEqual(result, expected)
+        self.assertEqual(collect_once.call_count, 2)
+        self.assertEqual(sleeps, [1.0])
+
+    def test_domain_pacing_waits_only_for_same_host_interval(self):
+        from workforce_intelligence.collector import _DOMAIN_PACING_LAST
+        host = "pacing-unit-test.example"
+        _DOMAIN_PACING_LAST.pop(host, None)
+        now = [0.0]
+        sleeps = []
+
+        def clock():
+            return now[0]
+
+        def sleeper(delay):
+            sleeps.append(delay)
+            now[0] += delay
+
+        _pace_domain_request(host, min_interval=1.5, clock=clock, sleeper=sleeper)
+        _pace_domain_request(host, min_interval=1.5, clock=clock, sleeper=sleeper)
+        self.assertEqual(sleeps, [1.5])
+        self.assertEqual(_DOMAIN_PACING_LAST[host], 1.5)
 
 if __name__ == "__main__":
     unittest.main()
