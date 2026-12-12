@@ -2,6 +2,7 @@
 from __future__ import annotations
 import hashlib
 import json
+import random
 import re
 from datetime import datetime
 from email.utils import parsedate_to_datetime
@@ -9,6 +10,7 @@ import ipaddress
 import socket
 import sys
 import threading
+import time
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -405,7 +407,7 @@ def _extract_html(data, url):
     return soup.get_text("\n", strip=True)
 
 
-def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=MAX_BYTES, max_redirects=MAX_REDIRECTS):
+def _collect_document_once(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=MAX_BYTES, max_redirects=MAX_REDIRECTS, min_domain_interval=1.0, clock=time.monotonic, sleeper=time.sleep):
     current_url = url
     owns_client = session is None
     client = session or requests.Session()
@@ -423,6 +425,7 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
         for hop in range(max_redirects + 1):
             if client.get_adapter(current_url) is not pinned_adapter:
                 raise ValueError("Custom session adapter bypasses DNS-pinned collection.")
+            _pace_domain_request(urlparse(current_url).hostname or "", min_domain_interval, clock, sleeper)
             response = client.get(
                 current_url,
                 headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/pdf;q=0.9,*/*;q=0.1"},
@@ -487,6 +490,113 @@ def collect_document(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=M
                 "publisher_author": publisher_author,
                 "extracted_characters": len(text), "collection_status": "Collected",
             }
+    finally:
+        if owns_client:
+            client.close()
+
+
+# Keep pacing state per publisher host. Locks are separate per host so a slow
+# publisher does not delay requests to unrelated domains.
+_DOMAIN_PACING_LAST = {}
+_DOMAIN_PACING_LOCKS = {}
+_DOMAIN_PACING_GUARD = threading.Lock()
+RETRYABLE_HTTP_STATUSES = {408, 429, 500, 502, 503, 504}
+MAX_RETRY_AFTER_SECONDS = 60.0
+
+
+def _pace_domain_request(host, min_interval=1.0, clock=time.monotonic, sleeper=time.sleep):
+    """Ensure requests to one publisher host are spaced without serializing other hosts."""
+    host = str(host or "").casefold().rstrip(".")
+    if not host or min_interval <= 0:
+        return
+    with _DOMAIN_PACING_GUARD:
+        lock = _DOMAIN_PACING_LOCKS.setdefault(host, threading.Lock())
+    with lock:
+        previous = _DOMAIN_PACING_LAST.get(host)
+        if previous is not None:
+            remaining = min_interval - (clock() - previous)
+            if remaining > 0:
+                sleeper(remaining)
+        _DOMAIN_PACING_LAST[host] = clock()
+
+
+def _retry_after_seconds(response, now=None):
+    """Read Retry-After as seconds or an HTTP date, with a strict upper bound."""
+    if response is None:
+        return 0.0
+    headers = getattr(response, "headers", {}) or {}
+    value = headers.get("Retry-After")
+    if not value:
+        return 0.0
+    try:
+        delay = float(value)
+    except (TypeError, ValueError):
+        try:
+            retry_at = parsedate_to_datetime(str(value))
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=timezone.utc)
+            current = now or datetime.now(timezone.utc)
+            if current.tzinfo is None:
+                current = current.replace(tzinfo=timezone.utc)
+            delay = (retry_at - current).total_seconds()
+        except (TypeError, ValueError, OverflowError):
+            return 0.0
+    return max(0.0, min(float(delay), MAX_RETRY_AFTER_SECONDS))
+
+
+def collect_document(
+    url, output_dir, session=None, timeout=TIMEOUT, max_bytes=MAX_BYTES,
+    max_redirects=MAX_REDIRECTS, max_retries=2, backoff_factor=1.0,
+    max_backoff=30.0, min_domain_interval=1.0, sleeper=time.sleep,
+    random_source=random.uniform, clock=time.monotonic,
+):
+    """Collect one public document with bounded retries and per-domain pacing.
+
+    Only transient network errors and HTTP 408/429/5xx responses are retried.
+    Retry-After is honored when supplied; otherwise exponential backoff uses
+    full jitter. Authentication, permission, validation, content and URL-safety
+    errors fail immediately. Existing DNS pinning remains enforced by the
+    underlying single-attempt collector.
+    """
+    if max_retries < 0:
+        raise ValueError("max_retries must be non-negative.")
+    if backoff_factor < 0 or max_backoff < 0 or min_domain_interval < 0:
+        raise ValueError("Retry and pacing values must be non-negative.")
+
+    owns_client = session is None
+    client = session or requests.Session()
+    try:
+        for attempt in range(max_retries + 1):
+            try:
+                return _collect_document_once(
+                    url, output_dir, session=client, timeout=timeout,
+                    max_bytes=max_bytes, max_redirects=max_redirects,
+                    min_domain_interval=min_domain_interval, clock=clock,
+                    sleeper=sleeper,
+                )
+            except requests.HTTPError as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                if status not in RETRYABLE_HTTP_STATUSES or attempt >= max_retries:
+                    raise
+                retry_after = _retry_after_seconds(getattr(exc, "response", None))
+            except (
+                requests.Timeout,
+                requests.ConnectionError,
+                requests.exceptions.ChunkedEncodingError,
+            ) as exc:
+                if (
+                    isinstance(exc, (requests.exceptions.ProxyError, requests.exceptions.SSLError))
+                    or attempt >= max_retries
+                ):
+                    raise
+                retry_after = 0.0
+
+            ceiling = min(max_backoff, backoff_factor * (2 ** attempt))
+            jitter = random_source(0.0, ceiling) if ceiling > 0 else 0.0
+            delay = max(retry_after, max(0.0, min(float(jitter), max_backoff)))
+            if delay > 0:
+                sleeper(delay)
+        raise RuntimeError("Document collection exhausted retries without a result.")
     finally:
         if owns_client:
             client.close()
