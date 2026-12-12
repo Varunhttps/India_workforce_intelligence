@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: weekly-workforce-research
+  cancel-in-progress: false
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -20,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
-          persist-credentials: false
+          persist-credentials: true
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.11"
@@ -48,7 +52,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,6 +63,22 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
+      - name: Restore cumulative research history
+        run: |
+          set -euo pipefail
+          BRANCH="automation/weekly-research-history"
+          remote_sha="$(git ls-remote origin "refs/heads/${BRANCH}" | awk '{print $1}')"
+          if [ -n "$remote_sha" ]; then
+            git fetch --no-tags origin "refs/heads/${BRANCH}"
+            remote_sha="$(git rev-parse FETCH_HEAD)"
+            for history_file in data/findings_history.jsonl data/source_history.jsonl; do
+              if git cat-file -e "${remote_sha}:${history_file}" 2>/dev/null; then
+                git show "${remote_sha}:${history_file}" > "${history_file}"
+              fi
+            done
+          else
+            echo "Automation history branch not found; using main history."
+          fi
       - name: Refresh source metadata from publisher pages
         run: |
           set -euo pipefail
@@ -66,6 +86,20 @@ jobs:
             --source-history-path data/source_history.jsonl \
             --raw-dir research_output/raw_documents \
             --max-attempts 151
+      - name: Persist refreshed metadata to cumulative research history
+        run: |
+          set -euo pipefail
+          BRANCH="automation/weekly-research-history"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/findings_history.jsonl data/source_history.jsonl
+          if git diff --cached --quiet; then
+            echo "No source metadata changes to persist."
+            exit 0
+          fi
+          git diff --cached --check
+          git commit -m "Persist refreshed source metadata"
+          git push origin "HEAD:refs/heads/${BRANCH}"
       - name: Publish source metadata and cumulative findings to Google Sheets
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
