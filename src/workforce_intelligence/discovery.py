@@ -247,7 +247,9 @@ def discover_sources(industries, country=None, max_results=8,
                         if status == 429:
                             if rss_backoff > 0:
                                 sleeper(rss_backoff)
-                            last_rss_request = clock()
+                            last_rss_request = _wait_for_gdelt_slot(
+                                last_rss_request, rss_request_interval, clock, sleeper
+                            )
                             try:
                                 rss_candidates = _google_rss_discover(
                                     client, industry, search_country, remaining, timeout
