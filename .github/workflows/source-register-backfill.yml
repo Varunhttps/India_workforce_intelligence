@@ -86,20 +86,80 @@ jobs:
             --source-history-path data/source_history.jsonl \
             --raw-dir research_output/raw_documents \
             --max-attempts 151
-      - name: Persist refreshed metadata to cumulative research history
+      - name: Reconcile and persist refreshed metadata safely
         run: |
           set -euo pipefail
           BRANCH="automation/weekly-research-history"
+          TMP_DIR="$(mktemp -d)"
+          cp data/findings_history.jsonl "$TMP_DIR/local_findings.jsonl"
+          cp data/source_history.jsonl "$TMP_DIR/local_sources.jsonl"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/findings_history.jsonl data/source_history.jsonl
-          if git diff --cached --quiet; then
-            echo "No source metadata changes to persist."
-            exit 0
-          fi
-          git diff --cached --check
-          git commit -m "Persist refreshed source metadata"
-          git push origin "HEAD:refs/heads/${BRANCH}"
+
+          for attempt in 1 2 3 4 5; do
+            echo "History push attempt $attempt/5"
+            git fetch --no-tags origin "refs/heads/${BRANCH}"
+            git reset --hard FETCH_HEAD
+            LOCAL_SNAPSHOT="$TMP_DIR" PYTHONPATH=src python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          tmp = Path(os.environ["LOCAL_SNAPSHOT"])
+
+          def read_jsonl(path):
+              return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+          def write_jsonl(path, rows):
+              path.write_text("".join(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\\n" for row in rows), encoding="utf-8")
+
+          # Keep the newest remote cumulative findings and append any local records
+          # absent from that history snapshot.
+          remote_findings = read_jsonl(Path("data/findings_history.jsonl"))
+          local_findings = read_jsonl(tmp / "local_findings.jsonl")
+          finding_keys = {(row.get("finding_key"), row.get("source_url")) for row in remote_findings}
+          for row in local_findings:
+              key = (row.get("finding_key"), row.get("source_url"))
+              if key not in finding_keys:
+                  remote_findings.append(row)
+                  finding_keys.add(key)
+          write_jsonl(Path("data/findings_history.jsonl"), remote_findings)
+
+          # Merge source records by URL. Keep remote/manual industry values and
+          # first-found dates; apply verified local title/date/publisher metadata.
+          remote_sources = read_jsonl(Path("data/source_history.jsonl"))
+          merged = {row.get("source_url"): row for row in remote_sources if row.get("source_url")}
+          for local in read_jsonl(tmp / "local_sources.jsonl"):
+              url = local.get("source_url")
+              if not url:
+                  continue
+              if url not in merged:
+                  merged[url] = local
+                  continue
+              row = merged[url]
+              for field in ("source_title", "publication_date", "publisher_author", "source_platform"):
+                  value = local.get(field)
+                  if value:
+                      row[field] = value
+              if not row.get("industry") and local.get("industry"):
+                  row["industry"] = local["industry"]
+          write_jsonl(Path("data/source_history.jsonl"), [merged[url] for url in sorted(merged)])
+          PY
+            git add data/findings_history.jsonl data/source_history.jsonl
+            if git diff --cached --quiet; then
+              echo "No cumulative history changes to persist."
+              exit 0
+            fi
+            git diff --cached --check
+            git commit -m "Persist refreshed source metadata"
+            if git push origin "HEAD:refs/heads/${BRANCH}"; then
+              echo "Cumulative source metadata persisted."
+              exit 0
+            fi
+            echo "Remote history advanced during push; fetching and reconciling again."
+          done
+          echo "Could not persist history after five safe retries." >&2
+          exit 1
       - name: Publish source metadata and cumulative findings to Google Sheets
         env:
           GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
