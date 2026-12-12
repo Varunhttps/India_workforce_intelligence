@@ -192,7 +192,7 @@ def discover_sources(industries, country=None, max_results=8,
                     last_gdelt_request, gdelt_request_interval, clock, sleeper
                 )
                 try:
-                    country_candidates = _gdeltdiscover(
+                    gdelt_candidates = _gdeltdiscover(
                         client, industry, search_country, max_results, timeout, time_range
                     )
                 except requests.HTTPError as exc:
@@ -208,8 +208,8 @@ def discover_sources(industries, country=None, max_results=8,
                             sleeper(gdelt_backoff)
                         last_gdelt_request = clock()
                         try:
-                            country_candidates = _gdeltdiscover(
-                                client, industry, search_country, gdelt_target, timeout, time_range
+                            gdelt_candidates = _gdeltdiscover(
+                                client, industry, search_country, max_results, timeout, time_range
                             )
                         except (requests.RequestException, ValueError, ET.ParseError, KeyError, TypeError) as retry_exc:
                             print(f"GDELT retry failed ({_provider_error(retry_exc)}); disabling GDELT for this run.")
