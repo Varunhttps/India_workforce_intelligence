@@ -1,4 +1,5 @@
 """Public-source discovery using GDELT and Google News RSS."""
+import os
 import time
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -140,6 +141,46 @@ def _google_rss_discover(client, industry, country, max_results, timeout):
     return candidates
 
 
+def _tavily_discover(client, industry, country, max_results, timeout, api_key):
+    """Discover publisher URLs with Tavily; snippets are leads, not evidence."""
+    if not api_key or max_results <= 0:
+        return []
+    query = f'"{industry}" workforce challenges skills shortages hiring {country or "global"}'
+    response = client.post(
+        "https://api.tavily.com/search",
+        json={
+            "api_key": api_key, "query": query, "topic": "news",
+            "search_depth": "basic", "max_results": min(max_results, 20),
+            "include_answer": False, "include_raw_content": False,
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("results", []), list):
+        raise ValueError("Tavily returned a malformed search response.")
+    candidates = []
+    for item in payload.get("results", []):
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "").strip()
+        if not _valid_candidate_url(url) or _is_google_news_wrapper(url):
+            continue
+        parsed = urlparse(url)
+        published = item.get("published_date")
+        candidates.append({
+            "industry": industry, "country_searched": country,
+            "title": item.get("title"), "url": url, "domain": parsed.netloc.lower(),
+            "source_platform": source_platform(url),
+            "source_class": classify_source_domain(parsed.netloc),
+            "snippet": item.get("content"), "search_score": item.get("score"),
+            "publication_date": _parse_rss_publication_date(published) or published,
+            "search_published_date": None, "discovery_provider": "Tavily",
+            "discovered_at": datetime.now(timezone.utc).isoformat(),
+            "discovery_status": "Candidate - not verified",
+        })
+    return candidates
+
 def _status_code(exc):
     return getattr(getattr(exc, "response", None), "status_code", None)
 
@@ -162,6 +203,7 @@ def discover_sources(industries, country=None, max_results=8,
                    timeout=45, session=None, time_range="week", min_search_score=0.30,
                    gdelt_request_interval=GDELT_MIN_INTERVAL_SECONDS,
                    gdelt_backoff=GDELT_RATE_LIMIT_BACKOFF_SECONDS,
+                   tavily_api_key=None,
                    rss_request_interval=RSS_MIN_INTERVAL_SECONDS,
                    rss_backoff=RSS_RATE_LIMIT_BACKOFF_SECONDS,
                    clock=time.monotonic, sleeper=time.sleep):
@@ -185,6 +227,7 @@ def discover_sources(industries, country=None, max_results=8,
     # If one provider under-delivers or fails, the other can fill the remaining slots.
     gdelt_target = (max_results + 1) // 2
     client = session or requests.Session()
+    tavily_api_key = tavily_api_key or os.getenv("TAVILY_API_KEY")
     found = {}
     search_countries = [part.strip() for part in str(country or "").split(",") if part.strip()] or [None]
     last_gdelt_request = None
@@ -231,9 +274,10 @@ def discover_sources(industries, country=None, max_results=8,
             # Keep a reserve from GDELT so it can fill slots if RSS under-delivers.
             country_candidates = gdelt_candidates[:gdelt_target]
             if len(country_candidates) < max_results:
-                remaining = max_results - len(country_candidates)
+                tavily_reserve = min(2, max_results) if tavily_api_key else 0
+                remaining = max(0, max_results - len(country_candidates) - tavily_reserve)
                 rss_candidates = []
-                if not rss_disabled:
+                if not rss_disabled and remaining > 0:
                     last_rss_request = _wait_for_gdelt_slot(
                         last_rss_request, rss_request_interval, clock, sleeper
                     )
@@ -268,6 +312,18 @@ def discover_sources(industries, country=None, max_results=8,
                     item for item in rss_candidates if item["url"] not in urls
                 )
                 country_candidates = country_candidates[:max_results]
+            # Reserve up to two slots for Tavily so it supplements both keyless providers.
+            if tavily_api_key and len(country_candidates) < max_results:
+                tavily_urls = {item["url"] for item in country_candidates}
+                try:
+                    tavily_candidates = _tavily_discover(
+                        client, industry, search_country, max_results - len(country_candidates),
+                        timeout, tavily_api_key,
+                    )
+                    country_candidates.extend(item for item in tavily_candidates if item["url"] not in tavily_urls)
+                    country_candidates = country_candidates[:max_results]
+                except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+                    print(f"Tavily discovery unavailable for {industry} ({_provider_error(exc)}); continuing with existing providers.")
             if len(country_candidates) < max_results:
                 selected_urls = {item["url"] for item in country_candidates}
                 country_candidates.extend(
