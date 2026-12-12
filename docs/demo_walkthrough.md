@@ -20,7 +20,7 @@ streamlit run frontend/demo.py
 
 ## Architecture story
 
-- **Discovery:** Tavily searches public research and indexed public source channels.
+- **Discovery:** GDELT searches public reporting, supplemented by Google News RSS for additional source coverage.
 - **Collection:** Bounded fetching of accessible public HTML/PDF content with network-safety checks.
 - **Extraction:** Gemini proposes workforce findings; accepted findings require a supporting excerpt checked against collected text.
 - **Quality:** URL normalization, duplicate handling, relevance/source/date/geography checks and human-review caveats.
