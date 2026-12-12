@@ -321,6 +321,7 @@ else:
         skill_metrics[3].metric("Manufacturing-linked", int(skill_frame["manufacturing_focus"].sum()))
         display_skill_columns = ["skill", "Signal Pattern", "source_count", "industry_count", "country_count", "manufacturing_records", "industries", "countries"]
         skill_frame = skill_frame.rename(columns={"trend": "Signal Pattern"})
+        skill_frame["Signal Pattern"] = skill_frame["Signal Pattern"].replace({"Cross-industry signal": "Across industries", "Older finding": "Previously reported"})
         st.dataframe(skill_frame[display_skill_columns], use_container_width=True, hide_index=True)
     else:
         st.info("Skill signals will appear when published findings match skill-cluster keywords.")
