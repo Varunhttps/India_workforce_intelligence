@@ -417,7 +417,7 @@ def _extract_html(data, url):
     candidates = []
     for selector in selectors:
         for node in soup.select(selector):
-            text = node.get_text("\\n", strip=True)
+            text = node.get_text("\n", strip=True)
             if len(text) >= 160:
                 candidates.append(text)
     if candidates:
