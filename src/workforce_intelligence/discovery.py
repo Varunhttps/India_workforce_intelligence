@@ -90,6 +90,7 @@ def _gdeltdiscover(client, industry, country, max_results, timeout, time_range="
             "snippet": None, "search_score": None,
             "search_published_date": item.get("seendate"),
             "discovered_at": datetime.now(timezone.utc).isoformat(),
+            "discovery_provider": "GDELT",
             "discovery_status": "Candidate - not verified",
         })
     return candidates
@@ -130,6 +131,7 @@ def _google_rss_discover(client, industry, country, max_results, timeout):
             "publication_date": _parse_rss_publication_date(item.findtext("pubDate")),
             "search_published_date": None,
             "publisher_author": source_name,
+            "discovery_provider": "Google News RSS",
             "discovered_at": datetime.now(timezone.utc).isoformat(),
             "discovery_status": "Candidate - not verified",
         })
@@ -174,6 +176,9 @@ def discover_sources(industries, country=None, max_results=8,
         raise ValueError("time_range must be day, week, month or year.")
     if gdelt_request_interval < 0 or gdelt_backoff < 0:
         raise ValueError("GDELT pacing and backoff must be non-negative.")
+    # Reserve roughly half the requested slots for each independent provider.
+    # If one provider under-delivers or fails, the other can fill the remaining slots.
+    gdelt_target = (max_results + 1) // 2
     client = session or requests.Session()
     found = {}
     search_countries = [part.strip() for part in str(country or "").split(",") if part.strip()] or [None]
@@ -181,13 +186,13 @@ def discover_sources(industries, country=None, max_results=8,
     gdelt_disabled = False
     for industry in industries:
         for search_country in search_countries:
-            country_candidates = []
+            gdelt_candidates = []
             if not gdelt_disabled:
                 last_gdelt_request = _wait_for_gdelt_slot(
                     last_gdelt_request, gdelt_request_interval, clock, sleeper
                 )
                 try:
-                    country_candidates = _gdeltdiscover(
+                    gdelt_candidates = _gdeltdiscover(
                         client, industry, search_country, max_results, timeout, time_range
                     )
                 except requests.HTTPError as exc:
@@ -203,7 +208,7 @@ def discover_sources(industries, country=None, max_results=8,
                             sleeper(gdelt_backoff)
                         last_gdelt_request = clock()
                         try:
-                            country_candidates = _gdeltdiscover(
+                            gdelt_candidates = _gdeltdiscover(
                                 client, industry, search_country, max_results, timeout, time_range
                             )
                         except (requests.RequestException, ValueError, ET.ParseError, KeyError, TypeError) as retry_exc:
@@ -216,7 +221,8 @@ def discover_sources(industries, country=None, max_results=8,
                     if isinstance(exc, ValueError):
                         gdelt_disabled = True
 
-            country_candidates = country_candidates[:max_results]
+            # Keep a reserve from GDELT so it can fill slots if RSS under-delivers.
+            country_candidates = gdelt_candidates[:gdelt_target]
             if len(country_candidates) < max_results:
                 remaining = max_results - len(country_candidates)
                 try:
@@ -229,6 +235,13 @@ def discover_sources(industries, country=None, max_results=8,
                 urls = {item["url"] for item in country_candidates}
                 country_candidates.extend(
                     item for item in rss_candidates if item["url"] not in urls
+                )
+                country_candidates = country_candidates[:max_results]
+            if len(country_candidates) < max_results:
+                selected_urls = {item["url"] for item in country_candidates}
+                country_candidates.extend(
+                    item for item in gdelt_candidates
+                    if item["url"] not in selected_urls
                 )
                 country_candidates = country_candidates[:max_results]
             for candidate in country_candidates:
