@@ -131,6 +131,12 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
         self.assertEqual({row["url"] for row in results}, {
             "https://gdelt.example/one", "https://publisher.example/rss-report2",
         })
+        self.assertEqual(
+            {row["discovery_provider"] for row in results},
+            {"GDELT", "Google News RSS"},
+        )
+        gdelt_params = next(params for url, params, _ in session.calls if "gdeltproject" in url)
+        self.assertEqual(gdelt_params["maxrecords"], 1)
 
     def test_gdelt_429_retries_once_then_circuits_and_falls_back(self):
         clock = FakeClock()
