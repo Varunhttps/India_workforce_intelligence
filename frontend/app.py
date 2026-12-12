@@ -2,7 +2,7 @@
 import os
 import sys
 import base64
-import tempfile
+from io import BytesIO
 from pathlib import Path
 from datetime import date, timedelta
 
@@ -28,13 +28,12 @@ from frontend.private_access import (
     is_email_allowed,
 )
 
-# Load the supplied brand mark as the browser-tab favicon.
+# Load the supplied brand mark directly as a Streamlit favicon image.
 _favicon_b64 = PROJECT_ROOT / "frontend" / "assets" / "favicon.png.base64"
-_favicon_path = Path(tempfile.gettempdir()) / "gwi_custom_favicon.png"
 try:
     _favicon_bytes = base64.b64decode(_favicon_b64.read_text(encoding="ascii"), validate=True)
-    _favicon_path.write_bytes(_favicon_bytes)
-    _page_icon = str(_favicon_path)
+    _page_icon = BytesIO(_favicon_bytes)
+    _page_icon.seek(0)
 except (OSError, ValueError):
     _page_icon = "🌍"
 
