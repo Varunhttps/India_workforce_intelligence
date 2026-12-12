@@ -199,5 +199,20 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertIn("GOOGLE_SHEET_ID: " + "$" + "{{ secrets.GOOGLE_SHEET_ID }}", workflow)
         self.assertIn("GOOGLE_SERVICE_ACCOUNT_JSON: " + "$" + "{{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}", workflow)
 
+    def test_source_register_backfill_persists_refreshed_metadata_to_weekly_history(self):
+        workflow_path = ROOT / ".github" / "workflows" / "source-register-backfill.yml"
+        workflow = workflow_path.read_text(encoding="utf-8")
+        publish_job = _job_block(workflow, "publish")
+        self.assertIn("contents: write", publish_job)
+        self.assertIn("persist-credentials: true", publish_job)
+        self.assertIn("Restore cumulative research history", publish_job)
+        self.assertIn("Persist refreshed metadata to cumulative research history", publish_job)
+        self.assertIn('git push origin "HEAD:refs/heads/\\${BRANCH}"', publish_job)
+        self.assertIn("weekly-workforce-research", workflow)
+        self.assertLess(
+            publish_job.index("Refresh source metadata from publisher pages"),
+            publish_job.index("Persist refreshed metadata to cumulative research history"),
+        )
+
 if __name__ == "__main__":
     unittest.main()
