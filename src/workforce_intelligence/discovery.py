@@ -90,6 +90,7 @@ def _gdeltdiscover(client, industry, country, max_results, timeout, time_range="
             "snippet": None, "search_score": None,
             "search_published_date": item.get("seendate"),
             "discovered_at": datetime.now(timezone.utc).isoformat(),
+            "discovery_provider": "GDELT",
             "discovery_status": "Candidate - not verified",
         })
     return candidates
@@ -130,6 +131,7 @@ def _google_rss_discover(client, industry, country, max_results, timeout):
             "publication_date": _parse_rss_publication_date(item.findtext("pubDate")),
             "search_published_date": None,
             "publisher_author": source_name,
+            "discovery_provider": "Google News RSS",
             "discovered_at": datetime.now(timezone.utc).isoformat(),
             "discovery_status": "Candidate - not verified",
         })
@@ -174,6 +176,9 @@ def discover_sources(industries, country=None, max_results=8,
         raise ValueError("time_range must be day, week, month or year.")
     if gdelt_request_interval < 0 or gdelt_backoff < 0:
         raise ValueError("GDELT pacing and backoff must be non-negative.")
+    # Reserve roughly half the requested slots for each independent provider.
+    # If one provider under-delivers or fails, the other can fill the remaining slots.
+    gdelt_target = (max_results + 1) // 2
     client = session or requests.Session()
     found = {}
     search_countries = [part.strip() for part in str(country or "").split(",") if part.strip()] or [None]
@@ -188,7 +193,7 @@ def discover_sources(industries, country=None, max_results=8,
                 )
                 try:
                     country_candidates = _gdeltdiscover(
-                        client, industry, search_country, max_results, timeout, time_range
+                        client, industry, search_country, gdelt_target, timeout, time_range
                     )
                 except requests.HTTPError as exc:
                     status = _status_code(exc)
@@ -204,7 +209,7 @@ def discover_sources(industries, country=None, max_results=8,
                         last_gdelt_request = clock()
                         try:
                             country_candidates = _gdeltdiscover(
-                                client, industry, search_country, max_results, timeout, time_range
+                                client, industry, search_country, gdelt_target, timeout, time_range
                             )
                         except (requests.RequestException, ValueError, ET.ParseError, KeyError, TypeError) as retry_exc:
                             print(f"GDELT retry failed ({_provider_error(retry_exc)}); disabling GDELT for this run.")
