@@ -186,14 +186,14 @@ def discover_sources(industries, country=None, max_results=8,
     gdelt_disabled = False
     for industry in industries:
         for search_country in search_countries:
-            country_candidates = []
+            gdelt_candidates = []
             if not gdelt_disabled:
                 last_gdelt_request = _wait_for_gdelt_slot(
                     last_gdelt_request, gdelt_request_interval, clock, sleeper
                 )
                 try:
                     country_candidates = _gdeltdiscover(
-                        client, industry, search_country, gdelt_target, timeout, time_range
+                        client, industry, search_country, max_results, timeout, time_range
                     )
                 except requests.HTTPError as exc:
                     status = _status_code(exc)
@@ -221,7 +221,8 @@ def discover_sources(industries, country=None, max_results=8,
                     if isinstance(exc, ValueError):
                         gdelt_disabled = True
 
-            country_candidates = country_candidates[:max_results]
+            # Keep a reserve from GDELT so it can fill slots if RSS under-delivers.
+            country_candidates = gdelt_candidates[:gdelt_target]
             if len(country_candidates) < max_results:
                 remaining = max_results - len(country_candidates)
                 try:
@@ -234,6 +235,13 @@ def discover_sources(industries, country=None, max_results=8,
                 urls = {item["url"] for item in country_candidates}
                 country_candidates.extend(
                     item for item in rss_candidates if item["url"] not in urls
+                )
+                country_candidates = country_candidates[:max_results]
+            if len(country_candidates) < max_results:
+                selected_urls = {item["url"] for item in country_candidates}
+                country_candidates.extend(
+                    item for item in gdelt_candidates
+                    if item["url"] not in selected_urls
                 )
                 country_candidates = country_candidates[:max_results]
             for candidate in country_candidates:
