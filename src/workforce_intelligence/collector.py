@@ -396,16 +396,34 @@ def _extract_pdf(data):
 
 
 def _extract_html(data, url):
+    """Extract article text with layered fallbacks for publisher-specific HTML."""
     html = data.decode("utf-8", errors="replace")
     if trafilatura:
-        extracted = trafilatura.extract(html, url=url, include_comments=False, include_tables=True)
-        if extracted and extracted.strip():
-            return extracted.strip()
+        try:
+            extracted = trafilatura.extract(html, url=url, include_comments=False, include_tables=True)
+            if extracted and extracted.strip():
+                return extracted.strip()
+        except Exception:
+            # Publisher markup can break an extractor; continue with deterministic fallbacks.
+            pass
     soup = BeautifulSoup(html, "html.parser")
-    for tag in soup(["script", "style", "nav", "footer", "header", "noscript", "form"]):
+    for tag in soup(["script", "style", "nav", "footer", "header", "noscript", "form", "aside", "svg"]):
         tag.decompose()
-    return soup.get_text("\n", strip=True)
-
+    selectors = (
+        "article", "main", '[role="main"]',
+        ".article-body", ".article-content", ".story-body", ".post-content",
+        ".entry-content", ".content__article-body", "#article-body",
+    )
+    candidates = []
+    for selector in selectors:
+        for node in soup.select(selector):
+            text = node.get_text("\\n", strip=True)
+            if len(text) >= 160:
+                candidates.append(text)
+    if candidates:
+        return max(candidates, key=len)
+    body = soup.body or soup
+    return body.get_text("\\n", strip=True)
 
 def _collect_document_once(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=MAX_BYTES, max_redirects=MAX_REDIRECTS, min_domain_interval=1.0, clock=time.monotonic, sleeper=time.sleep):
     current_url = url
