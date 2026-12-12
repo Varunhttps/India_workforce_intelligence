@@ -8,7 +8,7 @@ A global public-source research agent that identifies and classifies reported wo
 - **All Industries**: both groups.
 
 ## Pipeline
-1. Discover candidate public sources using the free, keyless GDELT DOC API, supplemented by Google News RSS.
+1. Discover candidate public sources using GDELT and Google News RSS, with optional Tavily search as a third provider. Provider results are URL-deduplicated; all candidates still require publisher-page collection and evidence checks.
 2. Collect accessible HTML and PDF documents with public-network URL checks, redirect limits and download-size caps.
 3. Extract reported workforce problems using Gemini.
 4. Require a verbatim source excerpt for every accepted finding; the excerpt is checked against collected text and is not exported as an Evidence column.
@@ -29,7 +29,8 @@ The weekly workflow writes into the same Google spreadsheet on every run; it cle
 5. Add these GitHub repository Actions secrets under **Settings → Secrets and variables → Actions**:
    - `GOOGLE_SHEET_ID`: spreadsheet ID from the Google Sheets URL.
    - `GOOGLE_SERVICE_ACCOUNT_JSON`: complete JSON key contents (keep it secret; never commit it).
-   - `GEMINI_API_KEY` remains required; source discovery no longer needs a Tavily key.
+   - `GEMINI_API_KEY` remains required.
+   - `TAVILY_API_KEY` is optional. When configured, Tavily contributes up to two reserved candidate slots per industry/country query alongside GDELT and Google News RSS. If it is absent or unavailable, the keyless providers continue normally. Never commit the key.
 
 The persistent Google spreadsheet refreshes these five tabs:
 - **Source Register**
@@ -69,7 +70,7 @@ Available modes: `manufacturing`, `other_industries`, `all_industries`.
 
 ## Current limitations
 
-- GDELT and Google News RSS results are candidates, not endorsements or independently verified sources. GDELT requests are paced to avoid exceeding its public request guidance; discovery slots are shared across both providers, and either can fill remaining slots when the other under-delivers.
+- GDELT, Google News RSS and optional Tavily results are candidates, not endorsements or independently verified sources. Tavily snippets are discovery metadata only and are never treated as evidence; publisher pages must still be collected and checked. Results are deduplicated by URL across providers, and keyless providers continue when Tavily is not configured or unavailable.
 - Verbatim quote matching confirms that a supporting excerpt exists in the collected text; it does not prove that the model's full interpretation is correct.
 - Geography validation is conservative but still needs human review for ambiguous references and regional attribution.
 - History identifies recurring records using text, industry, country and source URL; it does not establish that a workforce problem has been resolved when it disappears from later searches.
@@ -95,7 +96,7 @@ pip install -r requirements.txt
 streamlit run frontend/app.py
 ```
 
-Configure Streamlit secrets (or environment variables) for `GOOGLE_SHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` to read all five workbook tabs. Four tabs are displayed in the dashboard; Weekly Trends is loaded internally. To enable the **Start Research** control, also configure `GITHUB_TOKEN` with permission to dispatch repository Actions workflows. Do not commit these credentials. The control currently supports the existing research scopes (Manufacturing, Other Industries, All Industries), optional comma-separated country filters (blank means global) and the source cap per industry. Multiple countries trigger separate targeted discovery searches; extracted country attribution is still accepted only when explicitly supported by the source text. The discovery path is keyless GDELT plus Google News RSS.
+Configure Streamlit secrets (or environment variables) for `GOOGLE_SHEET_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` to read all five workbook tabs. Four tabs are displayed in the dashboard; Weekly Trends is loaded internally. To enable the **Start Research** control, also configure `GITHUB_TOKEN` with permission to dispatch repository Actions workflows. Do not commit these credentials. The control currently supports the existing research scopes (Manufacturing, Other Industries, All Industries), optional comma-separated country filters (blank means global) and the source cap per industry. Multiple countries trigger separate targeted discovery searches; extracted country attribution is still accepted only when explicitly supported by the source text. Discovery uses GDELT and Google News RSS; configure the optional `TAVILY_API_KEY` repository secret to add Tavily as a third deduplicated provider.
 
 The dashboard supports a global industry filter across tables and summary metrics, displays distinct problem counts by industry when unfiltered, and links to the full spreadsheet. Research findings and generated opportunity mappings are candidates for human review, not verified market conclusions or approved Nexplan product commitments.
 
