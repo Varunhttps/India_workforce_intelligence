@@ -13,6 +13,7 @@ from workforce_intelligence.collector import (
     _PinnedIPAdapter,
     _validate_public_url,
     _pace_domain_request,
+    _extract_html,
     collect_document,
 )
 
@@ -221,5 +222,25 @@ class CollectorSafetyTests(unittest.TestCase):
         self.assertEqual(sleeps, [1.5])
         self.assertEqual(_DOMAIN_PACING_LAST[host], 1.5)
 
+
+    def test_html_extraction_prefers_article_container_over_site_navigation(self):
+        html = (
+            "<html><body><nav>Navigation menu with unrelated links</nav>"
+            "<main><article><h1>Manufacturing workforce report</h1>"
+            + "<p>Factory employers report persistent skilled worker shortages. </p>" * 12
+            + "</article></main><footer>Footer and cookie policy</footer></body></html>"
+        ).encode("utf-8")
+        with patch("workforce_intelligence.collector.trafilatura", None):
+            extracted = _extract_html(html, "https://example.org/report")
+        self.assertIn("Manufacturing workforce report", extracted)
+        self.assertIn("skilled worker shortages", extracted)
+        self.assertNotIn("Navigation menu", extracted)
+        self.assertNotIn("cookie policy", extracted)
+
+    def test_html_extraction_falls_back_to_body_when_no_article_container(self):
+        html = ("<html><body><div>" + "A workforce skills gap affects production. " * 8 + "</div></body></html>").encode()
+        with patch("workforce_intelligence.collector.trafilatura", None):
+            extracted = _extract_html(html, "https://example.org/report")
+        self.assertIn("workforce skills gap", extracted)
 if __name__ == "__main__":
     unittest.main()
