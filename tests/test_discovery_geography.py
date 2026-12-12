@@ -42,10 +42,12 @@ class FakeResponse:
 
 
 class FakeSession:
-    def __init__(self, gdelt_status=200, gdelt_articles=None, clock=None):
+    def __init__(self, gdelt_status=200, gdelt_articles=None, clock=None, rss_statuses=None):
         self.calls = []
         self.gdelt_status = gdelt_status
         self.gdelt_articles = gdelt_articles
+        self.rss_statuses = list(rss_statuses or [])
+        self.rss_call_count = 0
         self.clock = clock or (lambda: 0)
 
     def get(self, url, params, timeout):
@@ -53,7 +55,9 @@ class FakeSession:
         index = len(self.calls)
         if "gdeltproject" in url:
             return FakeResponse(index, "gdelt", self.gdelt_status, self.gdelt_articles)
-        return FakeResponse(index, "rss")
+        status = self.rss_statuses[min(self.rss_call_count, len(self.rss_statuses) - 1)] if self.rss_statuses else 200
+        self.rss_call_count += 1
+        return FakeResponse(index, "rss", status=status)
 
 
 class FakeClock:
@@ -145,7 +149,7 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
         with redirect_stdout(output):
             results = discover_sources(
                 ["Manufacturing", "Healthcare"], max_results=1, session=session,
-                gdelt_request_interval=0, gdelt_backoff=15,
+                gdelt_request_interval=0, gdelt_backoff=15, rss_request_interval=0,
                 clock=clock.monotonic, sleeper=clock.sleep,
             )
         gdelt_calls = [call for call in session.calls if "gdeltproject" in call[0]]
@@ -166,6 +170,36 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
         times = [call[2] for call in session.calls if "gdeltproject" in call[0]]
         self.assertEqual(times, [0.0, 5.0])
         self.assertEqual(clock.sleeps, [5.0])
+
+
+    def test_google_rss_429_retries_once_after_backoff(self):
+        clock = FakeClock()
+        session = FakeSession(gdelt_articles=[], clock=clock.monotonic, rss_statuses=[429, 200])
+        results = discover_sources(
+            ["Manufacturing"], max_results=1, session=session,
+            gdelt_request_interval=0, rss_request_interval=0, rss_backoff=15,
+            clock=clock.monotonic, sleeper=clock.sleep,
+        )
+        self.assertTrue(results)
+        self.assertEqual(session.rss_call_count, 2)
+        self.assertEqual(clock.sleeps, [15])
+
+    def test_google_rss_repeated_429_circuits_for_rest_of_run(self):
+        clock = FakeClock()
+        session = FakeSession(
+            gdelt_articles=[], clock=clock.monotonic, rss_statuses=[429, 429]
+        )
+        output = io.StringIO()
+        with redirect_stdout(output):
+            results = discover_sources(
+                ["Manufacturing", "Healthcare"], max_results=1, session=session,
+                gdelt_request_interval=0, rss_request_interval=0, rss_backoff=15,
+                clock=clock.monotonic, sleeper=clock.sleep,
+            )
+        self.assertEqual(results, [])
+        self.assertEqual(session.rss_call_count, 2)
+        self.assertEqual(clock.sleeps, [15])
+        self.assertIn("disabling RSS for this run", output.getvalue())
 
     def test_query_contains_industry_and_geography(self):
         self.assertIn('"Manufacturing"', make_query("Manufacturing", "India"))
