@@ -3,6 +3,7 @@ import os
 import sys
 import base64
 from io import BytesIO
+from PIL import Image
 from pathlib import Path
 from datetime import date, timedelta
 
@@ -32,8 +33,7 @@ from frontend.private_access import (
 _favicon_b64 = PROJECT_ROOT / "frontend" / "assets" / "favicon.png.base64"
 try:
     _favicon_bytes = base64.b64decode(_favicon_b64.read_text(encoding="ascii"), validate=True)
-    _page_icon = BytesIO(_favicon_bytes)
-    _page_icon.seek(0)
+    _page_icon = Image.open(BytesIO(_favicon_bytes)).convert("RGBA")
 except (OSError, ValueError):
     _page_icon = "🌍"
 
