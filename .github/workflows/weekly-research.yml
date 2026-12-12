@@ -93,7 +93,7 @@ jobs:
           SOURCE_LIMIT: ${{ inputs.max_sources_per_industry }}
           COUNTRY_SEARCHED: ${{ inputs.country_searched }}
         run: |
-          for SECRET_NAME in GEMINI_API_KEY TAVILY_API_KEY; do
+          for SECRET_NAME in GEMINI_API_KEY; do
             if [ -z "${!SECRET_NAME}" ]; then
               echo "Repository secret $SECRET_NAME must be configured." >&2
               exit 1
@@ -105,20 +105,13 @@ jobs:
           COUNTRY_ARGS=()
           if [ -n "$COUNTRY" ]; then COUNTRY_ARGS=(--country-searched "$COUNTRY"); fi
           PYTHONPATH=src python main.py --mode "$MODE" --max-sources-per-industry "$LIMIT" "${COUNTRY_ARGS[@]}" --output-dir research_output --history-path data/findings_history.jsonl --source-history-path data/source_history.jsonl
-      - name: Refresh source titles and publication dates from publisher pages and Tavily
-        env:
-          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
+      - name: Refresh source titles and publication dates from publisher pages
         run: |
           set -euo pipefail
-          if [ -z "${TAVILY_API_KEY:-}" ]; then
-            echo "Repository secret TAVILY_API_KEY must be configured for source publication-date recovery." >&2
-            exit 1
-          fi
           PYTHONPATH=src python -m workforce_intelligence.source_metadata_backfill \
             --source-history-path data/source_history.jsonl \
             --raw-dir research_output/raw_documents \
-            --max-attempts 151 \
-            --tavily-api-key "$TAVILY_API_KEY"
+            --max-attempts 151
       - name: Validate generated history files
         run: |
           python - <<'PY'
