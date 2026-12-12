@@ -209,12 +209,16 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertIn("contents: write", publish_job)
         self.assertIn("persist-credentials: true", publish_job)
         self.assertIn("Restore cumulative research history", publish_job)
-        self.assertIn("Persist refreshed metadata to cumulative research history", publish_job)
-        self.assertIn('git push origin "HEAD:refs/heads/${BRANCH}"', publish_job)
+        self.assertIn("Reconcile and persist refreshed metadata safely", publish_job)
+        self.assertIn("git fetch --no-tags origin", publish_job)
+        self.assertIn("git reset --hard FETCH_HEAD", publish_job)
+        self.assertIn("for attempt in 1 2 3 4 5", publish_job)
+        self.assertIn("git push origin", publish_job)
+        self.assertNotIn("--force", publish_job)
         self.assertIn("weekly-workforce-research", workflow)
         self.assertLess(
             publish_job.index("Refresh source metadata from publisher pages"),
-            publish_job.index("Persist refreshed metadata to cumulative research history"),
+            publish_job.index("Reconcile and persist refreshed metadata safely"),
         )
 
 if __name__ == "__main__":
