@@ -58,7 +58,7 @@ def _require_auth():
         st.caption("Missing authentication settings: " + ", ".join(missing_auth))
         st.stop()
     if not st.user.is_logged_in:
-        st.title("🌍 Global Workforce Intelligence")
+        st.title("Global Workforce Intelligence")
         st.write("Private workforce intelligence portal. Sign in with an invited account to continue.")
         st.button("Sign in with Google", on_click=st.login, type="primary")
         st.stop()
@@ -203,7 +203,7 @@ def render_labeled_horizontal_bars(data, category, value, axis_title, height=300
     )
 
 
-st.title("🌍 Global Workforce Intelligence")
+st.title("Global Workforce Intelligence")
 
 with st.sidebar:
     st.header("Research controls")
