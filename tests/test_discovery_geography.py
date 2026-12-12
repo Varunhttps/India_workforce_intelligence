@@ -184,6 +184,19 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
         self.assertEqual(session.rss_call_count, 2)
         self.assertEqual(clock.sleeps, [15])
 
+
+    def test_google_rss_retry_respects_request_interval_when_backoff_is_short(self):
+        clock = FakeClock()
+        session = FakeSession(gdelt_articles=[], clock=clock.monotonic, rss_statuses=[429, 200])
+        results = discover_sources(
+            ["Manufacturing"], max_results=1, session=session,
+            gdelt_request_interval=0, rss_request_interval=5, rss_backoff=0,
+            clock=clock.monotonic, sleeper=clock.sleep,
+        )
+        self.assertTrue(results)
+        self.assertEqual(session.rss_call_count, 2)
+        self.assertEqual(clock.sleeps, [5])
+
     def test_google_rss_repeated_429_circuits_for_rest_of_run(self):
         clock = FakeClock()
         session = FakeSession(
