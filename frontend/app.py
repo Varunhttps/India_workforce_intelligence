@@ -2,7 +2,7 @@
 import os
 import sys
 import base64
-import tempfile
+from io import BytesIO
 from pathlib import Path
 from datetime import date, timedelta
 
@@ -28,13 +28,12 @@ from frontend.private_access import (
     is_email_allowed,
 )
 
-# Load the supplied brand mark as the browser-tab favicon.
+# Load the supplied brand mark directly as a Streamlit favicon image.
 _favicon_b64 = PROJECT_ROOT / "frontend" / "assets" / "favicon.png.base64"
-_favicon_path = Path(tempfile.gettempdir()) / "gwi_custom_favicon.png"
 try:
     _favicon_bytes = base64.b64decode(_favicon_b64.read_text(encoding="ascii"), validate=True)
-    _favicon_path.write_bytes(_favicon_bytes)
-    _page_icon = str(_favicon_path)
+    _page_icon = BytesIO(_favicon_bytes)
+    _page_icon.seek(0)
 except (OSError, ValueError):
     _page_icon = "🌍"
 
@@ -59,7 +58,7 @@ def _require_auth():
         st.caption("Missing authentication settings: " + ", ".join(missing_auth))
         st.stop()
     if not st.user.is_logged_in:
-        st.title("🌍 Global Workforce Intelligence")
+        st.title("Global Workforce Intelligence")
         st.write("Private workforce intelligence portal. Sign in with an invited account to continue.")
         st.button("Sign in with Google", on_click=st.login, type="primary")
         st.stop()
@@ -204,7 +203,7 @@ def render_labeled_horizontal_bars(data, category, value, axis_title, height=300
     )
 
 
-st.title("🌍 Global Workforce Intelligence")
+st.title("Global Workforce Intelligence")
 
 with st.sidebar:
     st.header("Research controls")
