@@ -182,10 +182,16 @@ class WeeklyWorkflowSafetyTests(unittest.TestCase):
         self.assertLess(research_job.index(refresh_step), research_job.index(sheet_step))
         self.assertIn("    timeout-minutes: 120", research_job)
 
-    def test_research_workflow_has_no_tavily_dependency(self):
+    def test_research_workflow_passes_optional_tavily_secret_without_requiring_it(self):
         workflow = WORKFLOW_PATH.read_text(encoding="utf-8")
-        self.assertNotIn("TAVILY_API_KEY", workflow)
-        self.assertNotIn("tavily", workflow.casefold())
+        research_job = _job_block(workflow, "weekly-research")
+        research_step = research_job.split(
+            "      - name: Run research and generate history", 1
+        )[1].split("      - name: Refresh source titles and publication dates from publisher pages", 1)[0]
+        self.assertIn("TAVILY_API_KEY: " + "$" + "{{ secrets.TAVILY_API_KEY }}", research_step)
+        required_secret_check = research_step.split("for SECRET_NAME in ", 1)[1].split(";", 1)[0]
+        self.assertEqual(required_secret_check.strip(), "GEMINI_API_KEY",
+                         "Tavily must remain optional; only Gemini is required for research")
         self.assertIn("python -m workforce_intelligence.source_metadata_backfill", workflow)
 
     def test_source_register_backfill_is_manual_and_runs_once_when_enabled_on_main(self):
