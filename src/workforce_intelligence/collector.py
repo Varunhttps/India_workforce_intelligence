@@ -423,7 +423,7 @@ def _extract_html(data, url):
     if candidates:
         return max(candidates, key=len)
     body = soup.body or soup
-    return body.get_text("\\n", strip=True)
+    return body.get_text("\n", strip=True)
 
 def _collect_document_once(url, output_dir, session=None, timeout=TIMEOUT, max_bytes=MAX_BYTES, max_redirects=MAX_REDIRECTS, min_domain_interval=1.0, clock=time.monotonic, sleeper=time.sleep):
     current_url = url
