@@ -244,5 +244,55 @@ class MultiCountryDiscoveryTests(unittest.TestCase):
         self.assertFalse(_valid_candidate_url("https://user:pass@example.com/article"))
 
 
+
+class FakeTavilyResponse:
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return {"results": [{
+            "title": "Tavily workforce report",
+            "url": "https://tavily-publisher.example/report",
+            "content": "A publisher snippet about manufacturing workforce skills shortages.",
+            "score": 0.91,
+            "published_date": "2026-12-01",
+        }]}
+
+
+class TavilyDiscoveryTests(unittest.TestCase):
+    def test_tavily_supplements_gdelt_and_rss_and_keeps_provider_metadata(self):
+        session = FakeSession(gdelt_articles=[{
+            "url": "https://gdelt.example/one", "title": "GDELT report",
+            "domain": "gdelt.example", "seendate": "20261201T000000Z",
+        }])
+        post_calls = []
+        session.post = lambda url, json, timeout: (
+            post_calls.append((url, json, timeout)) or FakeTavilyResponse()
+        )
+        results = discover_sources(
+            ["Manufacturing"], max_results=4, session=session,
+            tavily_api_key="test-key", gdelt_request_interval=0,
+        )
+        providers = {row["discovery_provider"] for row in results}
+        self.assertEqual(providers, {"GDELT", "Google News RSS", "Tavily"})
+        tavily = next(row for row in results if row["discovery_provider"] == "Tavily")
+        self.assertEqual(tavily["publication_date"], "2026-12-01")
+        self.assertEqual(tavily["search_score"], 0.91)
+        self.assertEqual(len(post_calls), 1)
+        self.assertEqual(post_calls[0][1]["api_key"], "test-key")
+        self.assertFalse(post_calls[0][1]["include_raw_content"])
+
+    def test_tavily_is_not_called_without_key(self):
+        session = FakeSession(gdelt_articles=[{
+            "url": "https://gdelt.example/one", "title": "GDELT report",
+            "domain": "gdelt.example", "seendate": "20261201T000000Z",
+        }])
+        session.post = lambda *args, **kwargs: self.fail("Tavily should be opt-in")
+        results = discover_sources(
+            ["Manufacturing"], max_results=1, session=session,
+            tavily_api_key="", gdelt_request_interval=0,
+        )
+        self.assertEqual(results[0]["discovery_provider"], "GDELT")
+
 if __name__ == "__main__":
     unittest.main()

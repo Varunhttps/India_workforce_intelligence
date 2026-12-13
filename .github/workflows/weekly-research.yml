@@ -89,6 +89,7 @@ jobs:
       - name: Run research and generate history
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TAVILY_API_KEY: ${{ secrets.TAVILY_API_KEY }}
           RESEARCH_MODE: ${{ inputs.mode }}
           SOURCE_LIMIT: ${{ inputs.max_sources_per_industry }}
           COUNTRY_SEARCHED: ${{ inputs.country_searched }}
