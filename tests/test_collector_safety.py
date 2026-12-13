@@ -242,5 +242,19 @@ class CollectorSafetyTests(unittest.TestCase):
         with patch("workforce_intelligence.collector.trafilatura", None):
             extracted = _extract_html(html, "https://example.org/report")
         self.assertIn("workforce skills gap", extracted)
+
+    def test_html_body_fallback_uses_real_newline_separator(self):
+        html = (
+            "<html><body><div>First workforce paragraph.</div>"
+            "<div>Second skills paragraph.</div></body></html>"
+        ).encode("utf-8")
+        with patch("workforce_intelligence.collector.trafilatura", None):
+            extracted = _extract_html(html, "https://example.org/plain-body")
+        self.assertEqual(
+            extracted,
+            "First workforce paragraph.\nSecond skills paragraph.",
+        )
+        self.assertNotIn("\\n", extracted)
+
 if __name__ == "__main__":
     unittest.main()
