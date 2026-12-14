@@ -256,12 +256,11 @@ else:
         parsed_dates = _parse_date_series(findings["Research Date"])
         if parsed_dates.notna().any():
             latest_research_date = parsed_dates.max().strftime("%d-%m-%Y")
-    a, b, c, d, e = st.columns(5)
+    a, b, c, d = st.columns(4)
     a.metric("Historical findings", len(findings))
     b.metric("New this week", len(new_week))
-    c.metric("Recurring this week", len(recurring_week))
-    d.metric("Industries", industries)
-    e.metric("Countries", countries)
+    c.metric("Industries", industries)
+    d.metric("Countries", countries)
     if latest_research_date:
         st.caption(f"Latest research date recorded: **{latest_research_date}** · Data refreshes automatically after the weekly research run.")
 
