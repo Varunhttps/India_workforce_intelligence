@@ -280,7 +280,10 @@ else:
         if parsed_dates.notna().any():
             latest_research_date = parsed_dates.max().strftime("%d-%m-%Y")
     a, b, c, d = st.columns(4)
-    a.metric("Total findings", len(findings))
+    # User-requested headline: existing findings plus findings processed in the
+    # latest research run. The run count is shown separately for transparency.
+    total_findings_display = len(findings) + latest_run_count
+    a.metric("Total findings", total_findings_display, help="Existing Market Research findings plus distinct findings processed in the latest published research run.")
     b.metric("New this week", latest_run_count, help="Distinct Market Research rows whose Research Date matches the latest research date published to Google Sheets. This reflects the latest research run; it can include findings re-observed in that run.")
     c.metric("Industries", industries)
     d.metric("Countries", countries)
