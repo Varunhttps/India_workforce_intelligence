@@ -279,14 +279,24 @@ else:
         parsed_dates = _parse_date_series(findings["Research Date"])
         if parsed_dates.notna().any():
             latest_research_date = parsed_dates.max().strftime("%d-%m-%Y")
-    a, b, c, d = st.columns(4)
-    # User-requested headline: existing findings plus findings processed in the
-    # latest research run. The run count is shown separately for transparency.
-    total_findings_display = len(findings) + latest_run_count
-    a.metric("Total findings", total_findings_display, help="Existing Market Research findings plus distinct findings processed in the latest published research run.")
-    b.metric("New this week", latest_run_count, help="Distinct Market Research rows whose Research Date matches the latest research date published to Google Sheets. This reflects the latest research run; it can include findings re-observed in that run.")
-    c.metric("Industries", industries)
-    d.metric("Countries", countries)
+    # Market Research contains findings; Source Register contains source records.
+    # Keep these measures separate and never add latest-run rows to cumulative totals.
+    finding_id_col = next((col for col in ("Research ID", "Finding ID") if col in findings.columns), None)
+    total_findings = (
+        findings[finding_id_col].fillna("").astype(str).str.strip().replace("", pd.NA).dropna().nunique()
+        if finding_id_col else len(findings.drop_duplicates())
+    )
+    source_id_col = next((col for col in ("Source ID", "Source URL") if col in sources.columns), None)
+    total_sources = (
+        sources[source_id_col].fillna("").astype(str).str.strip().replace("", pd.NA).dropna().nunique()
+        if source_id_col else len(sources.drop_duplicates())
+    )
+    a, b, c, d, e = st.columns(5)
+    a.metric("Total findings", total_findings, help="Distinct research entries in the Market Research worksheet, counted by Research ID.")
+    b.metric("New this week", latest_run_count, help="Distinct findings processed on the latest Research Date. May include findings re-observed in that run.")
+    c.metric("Unique sources", total_sources, help="Distinct source records in the Source Register, counted by Source ID.")
+    d.metric("Industries", industries)
+    e.metric("Countries", countries)
     if latest_research_date:
         st.caption(f"Latest research date recorded: **{latest_research_date}** · Data refreshes automatically after the weekly research run.")
 
@@ -390,13 +400,6 @@ else:
                     st.markdown(f"- [{evidence_url}]({evidence_url})")
     else:
         st.info("Manager recommendations will appear once research findings are available.")
-
-    st.subheader("Research coverage totals")
-    st.caption("Findings count individual research entries; one source may contribute multiple findings, so source and finding totals are expected to differ.")
-    e, f, g = st.columns(3)
-    e.metric("Unique sources", len(sources))
-    f.metric("Countries across findings", countries)
-    g.metric("Total findings", len(findings))
 
     tabs = st.tabs(SHEET_NAMES)
     for tab, name in zip(tabs, SHEET_NAMES):
