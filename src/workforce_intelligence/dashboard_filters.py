@@ -35,6 +35,26 @@ def filter_frames_by_industry(frames, selected_industry=ALL_INDUSTRIES):
 
 
 
+def latest_run_findings(frame):
+    """Return distinct findings carrying the newest published Research Date."""
+    if frame is None or frame.empty or "Research Date" not in frame.columns:
+        return frame.iloc[0:0].copy() if isinstance(frame, pd.DataFrame) else pd.DataFrame()
+    parsed = pd.to_datetime(frame["Research Date"], errors="coerce", format="%Y-%m-%d")
+    for fmt in ("%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d"):
+        parsed = parsed.fillna(pd.to_datetime(frame["Research Date"], errors="coerce", format=fmt))
+    valid = parsed.dropna()
+    if valid.empty:
+        return frame.iloc[0:0].copy()
+    latest_date = valid.max()
+    result = frame.loc[parsed.eq(latest_date)].copy()
+    identity = next((column for column in ("Research ID", "Finding ID") if column in result.columns), None)
+    if identity:
+        result = result.drop_duplicates(subset=[identity]) if result[identity].fillna("").astype(str).str.strip().ne("").any() else result.drop_duplicates()
+    else:
+        result = result.drop_duplicates()
+    return result
+
+
 def weekly_statuses(frame, current_week=None):
     """Classify observations using dates and explicit observation-week history, not stale labels."""
     from datetime import date, timedelta
