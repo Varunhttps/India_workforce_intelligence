@@ -287,8 +287,8 @@ else:
         if source_id_col else len(sources.drop_duplicates())
     )
     a, b, c, d = st.columns(4)
-    a.metric("New this week", latest_run_count, help="Distinct findings processed on the latest Research Date. May include findings re-observed in that run.")
-    b.metric("Total findings", total_sources, help="Distinct source records in the Source Register, counted by Source ID.")
+    a.metric("Total findings", total_sources, help="Distinct source records in the Source Register, counted by Source ID.")
+    b.metric("New this week", latest_run_count, help="Distinct findings processed on the latest Research Date. May include findings re-observed in that run.")
     c.metric("Industries", industries)
     d.metric("Countries", countries)
     if latest_research_date:
