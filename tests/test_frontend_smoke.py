@@ -10,13 +10,16 @@ from frontend.demo_data import load_demo_findings, build_emerging_challenge_char
 
 
 class FrontendSmokeTests(unittest.TestCase):
-    def test_research_coverage_totals_explain_source_vs_finding_counts(self):
+    def test_overview_uses_requested_four_metrics_and_removes_coverage_section(self):
         app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
         source = app_path.read_text(encoding="utf-8")
-        self.assertIn('st.subheader("Research coverage totals")', source)
-        self.assertIn('"Unique sources"', source)
-        self.assertIn('"Total findings"', source)
-        self.assertIn("one source may contribute multiple findings", source)
+        self.assertNotIn('st.subheader("Research coverage totals")', source)
+        self.assertNotIn('"Unique sources"', source)
+        self.assertIn('a.metric("New this week", latest_run_count', source)
+        self.assertIn('b.metric("Total findings", total_sources', source)
+        self.assertIn('a, b, c, d = st.columns(4)', source)
+        self.assertIn('c.metric("Industries", industries)', source)
+        self.assertIn('d.metric("Countries", countries)', source)
 
     def test_streamlit_app_parses(self):
         app_path = Path(__file__).resolve().parents[1] / "frontend" / "app.py"
