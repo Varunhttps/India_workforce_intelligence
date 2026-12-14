@@ -1,7 +1,7 @@
 import unittest
 import pandas as pd
 
-from workforce_intelligence.dashboard_filters import industry_options, filter_frames_by_industry, weekly_statuses, ALL_INDUSTRIES
+from workforce_intelligence.dashboard_filters import industry_options, filter_frames_by_industry, weekly_statuses, latest_run_findings, ALL_INDUSTRIES
 
 
 class DashboardIndustryFilterTests(unittest.TestCase):
@@ -20,6 +20,23 @@ class DashboardIndustryFilterTests(unittest.TestCase):
             ]),
             "Empty": pd.DataFrame(),
         }
+
+    def test_latest_run_findings_counts_distinct_rows_by_latest_sheet_date(self):
+        frame = pd.DataFrame([
+            {"Research ID": "R1", "Research Date": "14-12-2026"},
+            {"Research ID": "R2", "Research Date": "14-12-2026"},
+            {"Research ID": "R2", "Research Date": "14-12-2026"},
+            {"Research ID": "R3", "Research Date": "13-12-2026"},
+            {"Research ID": "R4", "Research Date": "2026-12-14"},
+        ])
+        latest = latest_run_findings(frame)
+        self.assertEqual(set(latest["Research ID"]), {"R1", "R2", "R4"})
+        self.assertEqual(len(latest), 3)
+
+    def test_latest_run_findings_handles_empty_or_missing_dates(self):
+        self.assertEqual(len(latest_run_findings(pd.DataFrame())), 0)
+        frame = pd.DataFrame([{"Research ID": "R1", "Research Date": ""}])
+        self.assertEqual(len(latest_run_findings(frame)), 0)
 
     def test_options_are_unique_sorted_and_include_all(self):
         self.assertEqual(industry_options(self.frames), [ALL_INDUSTRIES, "Healthcare", "Manufacturing"])
