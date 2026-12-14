@@ -19,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from workforce_intelligence.dashboard_filters import industry_options, filter_frames_by_industry, weekly_statuses, latest_run_findings
+from workforce_intelligence.dashboard_filters import industry_options, filter_frames_by_industry, weekly_statuses
 from workforce_intelligence.skill_trends import analyze_skill_trends
 from workforce_intelligence.manager_actions import recommend_manager_actions
 from frontend.source_register_metadata import complete_source_register_metadata
@@ -83,6 +83,24 @@ h1 {letter-spacing: -0.035em;}
 [data-testid="stToolbar"] {visibility: hidden; height: 0;}
 </style>
 """, unsafe_allow_html=True)
+
+def latest_run_findings(frame):
+    """Count distinct findings with the newest Research Date in the sheet."""
+    if frame is None or frame.empty or "Research Date" not in frame.columns:
+        return frame.iloc[0:0].copy() if isinstance(frame, pd.DataFrame) else pd.DataFrame()
+    parsed = _parse_date_series(frame["Research Date"])
+    valid = parsed.dropna()
+    if valid.empty:
+        return frame.iloc[0:0].copy()
+    latest_date = valid.max()
+    result = frame.loc[parsed.eq(latest_date)].copy()
+    identity = next((column for column in ("Research ID", "Finding ID") if column in result.columns), None)
+    if identity and result[identity].fillna("").astype(str).str.strip().ne("").any():
+        result = result.drop_duplicates(subset=[identity])
+    else:
+        result = result.drop_duplicates()
+    return result
+
 
 def _parse_date_series(series):
     parsed = pd.to_datetime(series, errors="coerce", format="%Y-%m-%d")
