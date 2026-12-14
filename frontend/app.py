@@ -257,7 +257,7 @@ else:
         if parsed_dates.notna().any():
             latest_research_date = parsed_dates.max().strftime("%d-%m-%Y")
     a, b, c, d = st.columns(4)
-    a.metric("Historical findings", len(findings))
+    a.metric("Total findings", len(findings))
     b.metric("New this week", len(new_week))
     c.metric("Industries", industries)
     d.metric("Countries", countries)

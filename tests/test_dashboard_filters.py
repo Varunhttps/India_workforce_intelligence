@@ -55,6 +55,20 @@ class DashboardIndustryFilterTests(unittest.TestCase):
             "New this week", "Recurring this week", "Last seen before this week", "Unknown"
         ])
 
+    def test_published_dd_mm_yyyy_dates_update_new_this_week_metric(self):
+        frame = pd.DataFrame([
+            {"First Seen": "14-12-2026", "Latest Week": "14-12-2026",
+             "Observation Weeks": "14-12-2026", "Research Date": "14-12-2026"},
+            {"First Seen": "02-11-2026", "Latest Week": "14-12-2026",
+             "Observation Weeks": "02-11-2026, 14-12-2026", "Research Date": "14-12-2026"},
+            {"First Seen": "", "Latest Week": "", "Observation Weeks": "",
+             "Research Date": "14-12-2026"},
+        ])
+        statuses = weekly_statuses(frame, current_week="2026-12-14")
+        self.assertEqual(statuses.tolist(), [
+            "New this week", "Recurring this week", "New this week"
+        ])
+
     def test_observation_weeks_are_used_and_stale_legacy_labels_ignored(self):
         frame = pd.DataFrame([
             {"First Seen": "2026-11-02", "Latest Week": "2026-11-16",
