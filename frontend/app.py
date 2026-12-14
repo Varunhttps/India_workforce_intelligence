@@ -263,10 +263,10 @@ else:
     insights = data["Market Insights & Trends"]
     weekly_status = weekly_statuses(findings, current_week=week_start().isoformat())
 
-    # Weekly tabs retain first-seen/observation-week classification. The overview
-    # metric instead counts distinct findings processed in the latest published
-    # research run, identified by the newest Research Date in Market Research.
-    new_week = findings[weekly_status == "New this week"].copy() if not findings.empty else findings.copy()
+    # The New this week tab shows every distinct finding processed in the
+    # latest published research run, using the same source of truth as the
+    # overview metric. Legacy first-seen metadata can be blank or stale.
+    new_week = latest_run_findings(findings)
     recurring_week = findings[weekly_status == "Recurring this week"].copy() if not findings.empty else findings.copy()
     not_observed = findings[weekly_status == "Last seen before this week"].copy() if not findings.empty else findings.copy()
 
@@ -303,7 +303,7 @@ else:
             st.bar_chart(industry_counts, height=300)
 
     st.subheader(f"Weekly research changes · Week of {week_start().strftime('%d-%m-%Y')}")
-    st.caption("Weekly status is based on first-seen and last-seen week metadata. Older findings are retained; not seeing them in the latest research does not mean the problem has been resolved.")
+    st.caption("New this week lists all distinct findings with the latest Research Date in Google Sheets. Recurring and last-seen categories use first-seen and last-seen metadata. Older findings are retained; not seeing them in the latest research does not mean the problem has been resolved.")
     weekly_tabs = st.tabs(["New this week", "Recurring this week", "Last seen before this week"])
     weekly_frames = [new_week, recurring_week, not_observed]
     for tab, frame in zip(weekly_tabs, weekly_frames):
