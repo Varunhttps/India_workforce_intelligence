@@ -49,22 +49,30 @@ def weekly_statuses(frame, current_week=None):
 
     def week_key(value):
         text = str(value or "").strip()
-        parsed = pd.to_datetime(text, errors="coerce", format="%Y-%m-%d")
-        if pd.isna(parsed):
-            parsed = pd.to_datetime(text, errors="coerce", format="%d%m%Y")
-        if pd.isna(parsed):
+        if not text:
             return ""
-        day = parsed.date()
-        return (day - timedelta(days=day.weekday())).isoformat()
+        # Google Sheets publishes dates as DD-MM-YYYY; accept that format as
+        # well as ISO, compact and slash-separated dates used by older sheets.
+        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d%m%Y", "%Y%m%d", "%d/%m/%Y", "%Y/%m/%d"):
+            parsed = pd.to_datetime(text, errors="coerce", format=fmt)
+            if pd.notna(parsed):
+                day = parsed.date()
+                return (day - timedelta(days=day.weekday())).isoformat()
+        return ""
 
-    first = frame.get("First Seen", pd.Series("", index=frame.index)).map(week_key)
-    # Prefer the explicit observation-week list when available. This prevents a
-    # stale/duplicated date column from masking an actual current-week sighting.
+    research_dates = frame.get("Research Date", pd.Series("", index=frame.index))
+    first_values = frame.get("First Seen", pd.Series("", index=frame.index))
+    first_values = first_values.where(first_values.astype(str).str.strip().ne(""), research_dates)
+    first = first_values.map(week_key)
+    # Prefer explicit observation-week history, accepting the date format
+    # written by the Google Sheets publisher.
     observation_weeks = frame.get("Observation Weeks", pd.Series("", index=frame.index))
     observed_current = observation_weeks.map(
         lambda value: current_monday in {week_key(part) for part in str(value or "").split(",") if part.strip()}
     )
     last_values = frame.get("Last Seen", frame.get("Latest Week", pd.Series("", index=frame.index)))
+    if "Latest Week" in frame.columns:
+        last_values = last_values.where(last_values.astype(str).str.strip().ne(""), research_dates)
     last = last_values.map(week_key)
     derived = []
     for first_week, last_week, observed in zip(first, last, observed_current):
