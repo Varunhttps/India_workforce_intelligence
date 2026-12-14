@@ -140,7 +140,7 @@ SHEET_NAMES = ["Source Register", "Market Research", "Market Insights & Trends",
 LOAD_SHEET_NAMES = [*SHEET_NAMES, "Weekly Trends"]
 
 
-@st.cache_data(ttl=90)
+@st.cache_data(ttl=15)
 def load_sheets():
     credentials = st.secrets.get("GOOGLE_SERVICE_ACCOUNT_JSON") or os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON")
     sheet_id = st.secrets.get("GOOGLE_SHEET_ID") or os.getenv("GOOGLE_SHEET_ID")
@@ -245,6 +245,9 @@ else:
     insights = data["Market Insights & Trends"]
     weekly_status = weekly_statuses(findings, current_week=week_start().isoformat())
 
+    # Weekly tabs retain first-seen/observation-week classification. The overview
+    # metric instead counts distinct findings processed in the latest published
+    # research run, identified by the newest Research Date in Market Research.
     new_week = findings[weekly_status == "New this week"].copy() if not findings.empty else findings.copy()
     recurring_week = findings[weekly_status == "Recurring this week"].copy() if not findings.empty else findings.copy()
     not_observed = findings[weekly_status == "Last seen before this week"].copy() if not findings.empty else findings.copy()
@@ -252,13 +255,24 @@ else:
     industries = findings["Industry"].dropna().nunique() if "Industry" in findings else 0
     countries = findings["Country"].dropna().nunique() if "Country" in findings else 0
     latest_research_date = ""
+    latest_run_count = 0
     if "Research Date" in findings.columns and not findings.empty:
         parsed_dates = _parse_date_series(findings["Research Date"])
-        if parsed_dates.notna().any():
-            latest_research_date = parsed_dates.max().strftime("%d-%m-%Y")
+        valid_dates = parsed_dates.dropna()
+        if not valid_dates.empty:
+            latest_date = valid_dates.max()
+            latest_research_date = latest_date.strftime("%d-%m-%Y")
+            latest_run_rows = findings.loc[parsed_dates.eq(latest_date)].copy()
+            identity_col = next((col for col in ("Research ID", "Finding ID") if col in latest_run_rows.columns), None)
+            if identity_col:
+                latest_run_count = latest_run_rows[identity_col].replace("", pd.NA).dropna().nunique()
+                if latest_run_count == 0:
+                    latest_run_count = len(latest_run_rows.drop_duplicates())
+            else:
+                latest_run_count = len(latest_run_rows.drop_duplicates())
     a, b, c, d = st.columns(4)
     a.metric("Total findings", len(findings))
-    b.metric("New this week", len(new_week))
+    b.metric("New this week", latest_run_count, help="Distinct Market Research rows whose Research Date matches the latest research date published to Google Sheets. This reflects the latest research run; it can include findings re-observed in that run.")
     c.metric("Industries", industries)
     d.metric("Countries", countries)
     if latest_research_date:
