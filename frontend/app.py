@@ -19,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from workforce_intelligence.dashboard_filters import industry_options, filter_frames_by_industry, weekly_statuses
+from workforce_intelligence.dashboard_filters import industry_options, filter_frames_by_industry, weekly_statuses, latest_run_findings
 from workforce_intelligence.skill_trends import analyze_skill_trends
 from workforce_intelligence.manager_actions import recommend_manager_actions
 from frontend.source_register_metadata import complete_source_register_metadata
@@ -255,21 +255,12 @@ else:
     industries = findings["Industry"].dropna().nunique() if "Industry" in findings else 0
     countries = findings["Country"].dropna().nunique() if "Country" in findings else 0
     latest_research_date = ""
-    latest_run_count = 0
+    latest_run_rows = latest_run_findings(findings)
+    latest_run_count = len(latest_run_rows)
     if "Research Date" in findings.columns and not findings.empty:
         parsed_dates = _parse_date_series(findings["Research Date"])
-        valid_dates = parsed_dates.dropna()
-        if not valid_dates.empty:
-            latest_date = valid_dates.max()
-            latest_research_date = latest_date.strftime("%d-%m-%Y")
-            latest_run_rows = findings.loc[parsed_dates.eq(latest_date)].copy()
-            identity_col = next((col for col in ("Research ID", "Finding ID") if col in latest_run_rows.columns), None)
-            if identity_col:
-                latest_run_count = latest_run_rows[identity_col].replace("", pd.NA).dropna().nunique()
-                if latest_run_count == 0:
-                    latest_run_count = len(latest_run_rows.drop_duplicates())
-            else:
-                latest_run_count = len(latest_run_rows.drop_duplicates())
+        if parsed_dates.notna().any():
+            latest_research_date = parsed_dates.max().strftime("%d-%m-%Y")
     a, b, c, d = st.columns(4)
     a.metric("Total findings", len(findings))
     b.metric("New this week", latest_run_count, help="Distinct Market Research rows whose Research Date matches the latest research date published to Google Sheets. This reflects the latest research run; it can include findings re-observed in that run.")
