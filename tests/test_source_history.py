@@ -129,5 +129,31 @@ class SourceHistoryTests(unittest.TestCase):
             }], path)
             self.assertEqual(updated[0]["source_title"], "Publisher's actual report title")
 
+
+    def test_malformed_existing_jsonl_fails_closed_without_rewriting_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = (
+                json.dumps({"source_url": "https://example.com/valid", "source_title": "Valid"}) + "\\n"
+                + '{"source_url": "https://example.com/broken", "source_title": "unterminated}\\n'
+            )
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"sources.jsonl:2: invalid JSON"):
+                update_source_history([{
+                    "Source title": "New source",
+                    "Source URL": "https://example.com/new",
+                    "Source platform": "Web",
+                }], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_non_object_existing_jsonl_record_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            path.write_text('[]\\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"sources.jsonl:1: source history record must be a JSON object"):
+                update_source_history([], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), '[]\\n')
+
+
 if __name__ == "__main__":
     unittest.main()
