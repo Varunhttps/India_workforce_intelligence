@@ -134,8 +134,8 @@ class SourceHistoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sources.jsonl"
             original = (
-                json.dumps({"source_url": "https://example.com/valid", "source_title": "Valid"}) + "\\n"
-                + '{"source_url": "https://example.com/broken", "source_title": "unterminated}\\n'
+                json.dumps({"source_url": "https://example.com/valid", "source_title": "Valid"}) + "\n"
+                + '{"source_url": "https://example.com/broken", "source_title": "unterminated}\n'
             )
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"sources.jsonl:2: invalid JSON"):
@@ -149,10 +149,10 @@ class SourceHistoryTests(unittest.TestCase):
     def test_non_object_existing_jsonl_record_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sources.jsonl"
-            path.write_text('[]\\n', encoding="utf-8")
+            path.write_text('[]\n', encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"sources.jsonl:1: source history record must be a JSON object"):
                 update_source_history([], path)
-            self.assertEqual(path.read_text(encoding="utf-8"), '[]\\n')
+            self.assertEqual(path.read_text(encoding="utf-8"), '[]\n')
 
 
 if __name__ == "__main__":
