@@ -35,14 +35,18 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
     today = observed_at or date.today().isoformat()
     records = {}
     if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
             try:
                 row = json.loads(line)
-                url = row.get("source_url")
-                if url:
-                    records[url] = row
-            except (json.JSONDecodeError, TypeError):
-                continue
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{line_number}: invalid JSON in existing source history") from exc
+            if not isinstance(row, dict):
+                raise ValueError(f"{path}:{line_number}: source history record must be a JSON object")
+            url = row.get("source_url")
+            if url:
+                records[url] = row
     # Reuse explicit finding classifications/dates for the same source URL.
     finding_metadata_by_url = {}
     for finding in historical_findings or []:
