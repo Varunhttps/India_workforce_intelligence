@@ -155,5 +155,16 @@ class SourceHistoryTests(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), '[]\n')
 
 
+    def test_missing_source_url_in_existing_jsonl_fails_closed_without_rewriting_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = json.dumps({"source_title": "Record without URL"}) + "\n"
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"sources.jsonl:1: source history record must have a non-empty string source_url"):
+                update_source_history([], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+
+
 if __name__ == "__main__":
     unittest.main()
