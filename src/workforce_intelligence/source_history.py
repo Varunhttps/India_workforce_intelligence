@@ -121,10 +121,13 @@ def save_source_history(records, history_path):
     path = Path(history_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     by_url = {}
-    for record in records or []:
+    for index, record in enumerate(records or [], 1):
+        if not isinstance(record, dict):
+            raise ValueError(f"source history input record {index} must be a JSON object")
         url = record.get("source_url") or record.get("Source URL")
-        if not url:
-            continue
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(f"source history input record {index} must have a non-empty string source_url")
+        url = url.strip()
         normalized = dict(record)
         normalized["source_url"] = url
         normalized.pop("Source URL", None)
