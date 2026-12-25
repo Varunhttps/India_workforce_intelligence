@@ -162,7 +162,7 @@ class SourceHistoryTests(unittest.TestCase):
                 "source_url": "  https://example.com/report  ",
                 "source_title": "Verified report",
                 "first_found_date": "2026-11-20",
-            }) + "\\n", encoding="utf-8")
+            }) + "\n", encoding="utf-8")
             updated = update_source_history([{
                 "Source title": "Current report",
                 "Source URL": "https://example.com/report",
