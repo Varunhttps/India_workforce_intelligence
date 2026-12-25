@@ -47,6 +47,8 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
             url = row.get("source_url")
             if not isinstance(url, str) or not url.strip():
                 raise ValueError(f"{path}:{line_number}: source history record must have a non-empty string source_url")
+            url = url.strip()
+            row["source_url"] = url
             records[url] = row
     # Reuse explicit finding classifications/dates for the same source URL.
     finding_metadata_by_url = {}
