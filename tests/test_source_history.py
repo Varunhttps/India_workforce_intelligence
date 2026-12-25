@@ -155,6 +155,23 @@ class SourceHistoryTests(unittest.TestCase):
             self.assertEqual(path.read_text(encoding="utf-8"), '[]\n')
 
 
+    def test_existing_source_url_whitespace_is_normalized_before_deduplication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            path.write_text(json.dumps({
+                "source_url": "  https://example.com/report  ",
+                "source_title": "Verified report",
+                "first_found_date": "2026-11-20",
+            }) + "\\n", encoding="utf-8")
+            updated = update_source_history([{
+                "Source title": "Current report",
+                "Source URL": "https://example.com/report",
+                "Source platform": "Web",
+            }], path, observed_at="2026-12-25")
+            self.assertEqual(len(updated), 1)
+            self.assertEqual(updated[0]["source_url"], "https://example.com/report")
+            self.assertEqual(updated[0]["first_found_date"], "2026-11-20")
+
     def test_missing_source_url_in_existing_jsonl_fails_closed_without_rewriting_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sources.jsonl"
