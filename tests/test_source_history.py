@@ -204,7 +204,7 @@ class SourceHistoryTests(unittest.TestCase):
     def test_update_rejects_missing_source_url_without_rewriting_existing_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sources.jsonl"
-            original = json.dumps({"source_url": "https://example.com/kept"}) + "\\n"
+            original = json.dumps({"source_url": "https://example.com/kept"}) + "\n"
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"input record 1 must have a non-empty string Source URL"):
                 update_source_history([{"Source title": "Missing URL"}], path)
@@ -213,7 +213,7 @@ class SourceHistoryTests(unittest.TestCase):
     def test_update_rejects_non_object_source_without_rewriting_existing_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "sources.jsonl"
-            original = json.dumps({"source_url": "https://example.com/kept"}) + "\\n"
+            original = json.dumps({"source_url": "https://example.com/kept"}) + "\n"
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"input record 1 must be a JSON object"):
                 update_source_history([None], path)
