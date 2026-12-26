@@ -85,10 +85,13 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
                 "publication_date": old.get("publication_date"),
                 "first_found_date": old.get("first_seen") or today,
             }
-    for source in sources or []:
+    for index, source in enumerate(sources or [], 1):
+        if not isinstance(source, dict):
+            raise ValueError(f"source history input record {index} must be a JSON object")
         url = source.get("Source URL")
-        if not url:
-            continue
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(f"source history input record {index} must have a non-empty string Source URL")
+        url = url.strip()
         prior = records.get(url, {})
         records[url] = {
             **prior,
