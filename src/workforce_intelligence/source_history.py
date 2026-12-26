@@ -35,14 +35,21 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
     today = observed_at or date.today().isoformat()
     records = {}
     if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if not line.strip():
+                continue
             try:
                 row = json.loads(line)
-                url = row.get("source_url")
-                if url:
-                    records[url] = row
-            except (json.JSONDecodeError, TypeError):
-                continue
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{line_number}: invalid JSON in existing source history") from exc
+            if not isinstance(row, dict):
+                raise ValueError(f"{path}:{line_number}: source history record must be a JSON object")
+            url = row.get("source_url")
+            if not isinstance(url, str) or not url.strip():
+                raise ValueError(f"{path}:{line_number}: source history record must have a non-empty string source_url")
+            url = url.strip()
+            row["source_url"] = url
+            records[url] = row
     # Reuse explicit finding classifications/dates for the same source URL.
     finding_metadata_by_url = {}
     for finding in historical_findings or []:
@@ -78,10 +85,13 @@ def update_source_history(sources, history_path, observed_at=None, historical_fi
                 "publication_date": old.get("publication_date"),
                 "first_found_date": old.get("first_seen") or today,
             }
-    for source in sources or []:
+    for index, source in enumerate(sources or [], 1):
+        if not isinstance(source, dict):
+            raise ValueError(f"source history input record {index} must be a JSON object")
         url = source.get("Source URL")
-        if not url:
-            continue
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(f"source history input record {index} must have a non-empty string Source URL")
+        url = url.strip()
         prior = records.get(url, {})
         records[url] = {
             **prior,
@@ -116,10 +126,13 @@ def save_source_history(records, history_path):
     path = Path(history_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     by_url = {}
-    for record in records or []:
+    for index, record in enumerate(records or [], 1):
+        if not isinstance(record, dict):
+            raise ValueError(f"source history input record {index} must be a JSON object")
         url = record.get("source_url") or record.get("Source URL")
-        if not url:
-            continue
+        if not isinstance(url, str) or not url.strip():
+            raise ValueError(f"source history input record {index} must have a non-empty string source_url")
+        url = url.strip()
         normalized = dict(record)
         normalized["source_url"] = url
         normalized.pop("Source URL", None)

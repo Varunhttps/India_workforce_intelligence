@@ -129,5 +129,96 @@ class SourceHistoryTests(unittest.TestCase):
             }], path)
             self.assertEqual(updated[0]["source_title"], "Publisher's actual report title")
 
+
+    def test_malformed_existing_jsonl_fails_closed_without_rewriting_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = (
+                json.dumps({"source_url": "https://example.com/valid", "source_title": "Valid"}) + "\n"
+                + '{"source_url": "https://example.com/broken", "source_title": "unterminated}\n'
+            )
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"sources.jsonl:2: invalid JSON"):
+                update_source_history([{
+                    "Source title": "New source",
+                    "Source URL": "https://example.com/new",
+                    "Source platform": "Web",
+                }], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_non_object_existing_jsonl_record_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            path.write_text('[]\n', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"sources.jsonl:1: source history record must be a JSON object"):
+                update_source_history([], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), '[]\n')
+
+
+    def test_existing_source_url_whitespace_is_normalized_before_deduplication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            path.write_text(json.dumps({
+                "source_url": "  https://example.com/report  ",
+                "source_title": "Verified report",
+                "first_found_date": "2026-11-20",
+            }) + "\n", encoding="utf-8")
+            updated = update_source_history([{
+                "Source title": "Current report",
+                "Source URL": "https://example.com/report",
+                "Source platform": "Web",
+            }], path, observed_at="2026-12-25")
+            self.assertEqual(len(updated), 1)
+            self.assertEqual(updated[0]["source_url"], "https://example.com/report")
+            self.assertEqual(updated[0]["first_found_date"], "2026-11-20")
+
+    def test_missing_source_url_in_existing_jsonl_fails_closed_without_rewriting_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = json.dumps({"source_title": "Record without URL"}) + "\n"
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"sources.jsonl:1: source history record must have a non-empty string source_url"):
+                update_source_history([], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_save_source_history_rejects_missing_url_without_rewriting_existing_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = json.dumps({"source_url": "https://example.com/kept"}) + "\n"
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"input record 1 must have a non-empty string source_url"):
+                save_source_history([{"source_title": "Missing URL"}], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_save_source_history_rejects_non_object_input_without_rewriting_existing_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = json.dumps({"source_url": "https://example.com/kept"}) + "\n"
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"input record 1 must be a JSON object"):
+                save_source_history([None], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+
+
+    def test_update_rejects_missing_source_url_without_rewriting_existing_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = json.dumps({"source_url": "https://example.com/kept"}) + "\n"
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"input record 1 must have a non-empty string Source URL"):
+                update_source_history([{"Source title": "Missing URL"}], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_update_rejects_non_object_source_without_rewriting_existing_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "sources.jsonl"
+            original = json.dumps({"source_url": "https://example.com/kept"}) + "\n"
+            path.write_text(original, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, r"input record 1 must be a JSON object"):
+                update_source_history([None], path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+
 if __name__ == "__main__":
     unittest.main()
