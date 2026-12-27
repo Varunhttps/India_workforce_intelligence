@@ -73,6 +73,7 @@ def update_history(findings, history_path, observed_at=None):
             except (TypeError, ValueError) as exc:
                 raise ValueError(f"{path}:{line_number}: findings history record has invalid week metadata") from exc
 
+            item["finding_key"] = key.strip()
             item["first_seen"] = first
             item["last_seen"] = last
             item["first_seen_week"] = first_week
