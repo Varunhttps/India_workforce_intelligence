@@ -41,24 +41,56 @@ def update_history(findings, history_path, observed_at=None):
     current_week = week_start(observed)
     existing = {}
     if path.exists():
-        for line in path.read_text(encoding="utf-8").splitlines():
+        for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
                 continue
             try:
                 item = json.loads(line)
-                if item.get("finding_key"):
-                    first = item.get("first_seen") or observed
-                    last = item.get("last_seen") or first
-                    item.setdefault("first_seen_week", week_start(first))
-                    item.setdefault("last_seen_week", week_start(last))
-                    item.setdefault("weeks_seen", sorted({item["first_seen_week"], item["last_seen_week"]}))
-                    existing[item["finding_key"]] = item
-            except (json.JSONDecodeError, ValueError):
-                continue
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{line_number}: invalid JSON in findings history") from exc
+            if not isinstance(item, dict):
+                raise ValueError(f"{path}:{line_number}: findings history record must be a JSON object")
+            key = item.get("finding_key")
+            if not isinstance(key, str) or not key.strip():
+                raise ValueError(f"{path}:{line_number}: findings history record must have a non-empty string finding_key")
+            first = item.get("first_seen") or observed
+            last = item.get("last_seen") or first
+            try:
+                first_week = week_start(first)
+                last_week = week_start(last)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{path}:{line_number}: findings history record has an invalid first_seen or last_seen date") from exc
+
+            stored_first_week = item.get("first_seen_week") or first_week
+            stored_last_week = item.get("last_seen_week") or last_week
+            try:
+                first_week = week_start(stored_first_week)
+                last_week = week_start(stored_last_week)
+                weeks_seen = item.get("weeks_seen", [first_week, last_week])
+                if not isinstance(weeks_seen, list) or any(not isinstance(value, str) or not value.strip() for value in weeks_seen):
+                    raise ValueError("weeks_seen must be a list of non-empty date strings")
+                normalized_weeks = sorted({week_start(value) for value in weeks_seen} | {first_week, last_week})
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"{path}:{line_number}: findings history record has invalid week metadata") from exc
+
+            item["finding_key"] = key.strip()
+            item["first_seen"] = first
+            item["last_seen"] = last
+            item["first_seen_week"] = first_week
+            item["last_seen_week"] = last_week
+            item["weeks_seen"] = normalized_weeks
+            existing[key.strip()] = item
 
     new_findings, recurring_findings = [], []
     seen_this_run = set()
-    for finding in findings:
+    for index, finding in enumerate(findings or [], 1):
+        if not isinstance(finding, dict):
+            raise ValueError(f"finding input record {index} must be a JSON object")
+        source_url = finding.get("source_url")
+        if not isinstance(source_url, str) or not source_url.strip():
+            raise ValueError(f"finding input record {index} must have a non-empty string source_url")
+        finding = dict(finding)
+        finding["source_url"] = source_url.strip()
         key = finding_key(finding)
         if key in seen_this_run:
             continue
