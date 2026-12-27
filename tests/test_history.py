@@ -34,7 +34,7 @@ class HistoryTests(unittest.TestCase):
             stored = json.loads(path.read_text(encoding="utf-8").strip())
             self.assertEqual(stored["publication_date"], "2026-11-24")
             stored.pop("publication_date")
-            path.write_text(json.dumps(stored) + "\\n", encoding="utf-8")
+            path.write_text(json.dumps(stored) + "\n", encoding="utf-8")
             update_history([finding], path, observed_at="2026-12-02")
             refreshed = json.loads(path.read_text(encoding="utf-8").strip())
             self.assertEqual(refreshed["publication_date"], "2026-11-24")
@@ -52,7 +52,7 @@ class HistoryTests(unittest.TestCase):
     def test_malformed_existing_jsonl_fails_closed_without_rewriting_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "history.jsonl"
-            original = '{"finding_key":"valid","first_seen":"2026-11-15"}\\n{"finding_key":"broken"\\n'
+            original = '{"finding_key":"valid","first_seen":"2026-11-15"}\n{"finding_key":"broken"\n'
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"history.jsonl:2: invalid JSON"):
                 update_history([], path, observed_at="2026-11-22")
@@ -61,7 +61,7 @@ class HistoryTests(unittest.TestCase):
     def test_non_object_existing_record_fails_closed_without_rewriting_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "history.jsonl"
-            original = '[]\\n'
+            original = '[]\n'
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"history.jsonl:1: findings history record must be a JSON object"):
                 update_history([], path)
@@ -70,7 +70,7 @@ class HistoryTests(unittest.TestCase):
     def test_missing_finding_key_fails_closed_without_rewriting_history(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "history.jsonl"
-            original = json.dumps({"source_url": "https://example.org/report"}) + "\\n"
+            original = json.dumps({"source_url": "https://example.org/report"}) + "\n"
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"history.jsonl:1: findings history record must have a non-empty string finding_key"):
                 update_history([], path)
@@ -81,7 +81,7 @@ class HistoryTests(unittest.TestCase):
             path = Path(tmp) / "history.jsonl"
             original = json.dumps({
                 "finding_key": "existing-key", "first_seen": "not-a-date",
-            }) + "\\n"
+            }) + "\n"
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"history.jsonl:1: findings history record has an invalid first_seen or last_seen date"):
                 update_history([], path)
@@ -93,7 +93,7 @@ class HistoryTests(unittest.TestCase):
             original = json.dumps({
                 "finding_key": "existing-key", "first_seen": "2026-11-15",
                 "weeks_seen": "2026-11-09",
-            }) + "\\n"
+            }) + "\n"
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"history.jsonl:1: findings history record has invalid week metadata"):
                 update_history([], path)
@@ -105,7 +105,7 @@ class HistoryTests(unittest.TestCase):
             original = json.dumps({
                 "finding_key": "existing-key", "first_seen": "2026-11-15",
                 "last_seen": "2026-11-15",
-            }) + "\\n"
+            }) + "\n"
             path.write_text(original, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, r"finding input record 1 must have a non-empty string source_url"):
                 update_history([{"problem_type": "Skills shortage"}], path)
