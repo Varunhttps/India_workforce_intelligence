@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def _clean(value):
-    return re.sub(r"\\s+", " ", str(value or "")).strip().casefold()
+    return re.sub(r"\s+", " ", str(value or "")).strip().casefold()
 
 
 def finding_key(row):
@@ -134,7 +134,7 @@ def update_history(findings, history_path, observed_at=None):
                                  "weeks_seen": [current_week], "occurrences": 1})
 
     # Missing from this run does not mean resolved; retain the original last_seen date.
-    content = "".join(json.dumps(existing[key], ensure_ascii=False, sort_keys=True) + "\\n"
+    content = "".join(json.dumps(existing[key], ensure_ascii=False, sort_keys=True) + "\n"
                       for key in sorted(existing))
     path.write_text(content, encoding="utf-8")
     return {"new": new_findings, "recurring": recurring_findings,
