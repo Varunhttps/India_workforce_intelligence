@@ -67,11 +67,11 @@ def publish_validated_history(history_path: str | Path, source_history_path: str
     sources = load_jsonl_records(source_history_path, "source history")
     if not findings:
         raise RuntimeError("Refusing to publish empty findings history; spreadsheet left unchanged.")
-    validate_finding_history(findings)
     if not sources:
         raise RuntimeError("Refusing to publish empty source history; spreadsheet left unchanged.")
     if any(not (record.get("source_url") or record.get("Source URL")) for record in sources):
         raise RuntimeError("Source history contains a record without a URL; spreadsheet left unchanged.")
+    validate_finding_history(findings)
 
     return publish_to_google_sheets(
         [],
