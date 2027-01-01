@@ -68,6 +68,39 @@ class SheetPublisherTests(unittest.TestCase):
                     publish_validated_history(findings, sources)
                 publish.assert_not_called()
 
+    def test_invalid_finding_identity_or_provenance_refuses_publication(self):
+        invalid_records = [
+            ({"source_url": "https://example.com/finding"}, "finding_key"),
+            ({"finding_key": "stable-key"}, "source_url"),
+            ({"finding_key": "   ", "source_url": "https://example.com/finding"}, "finding_key"),
+            ({"finding_key": "stable-key", "source_url": "   "}, "source_url"),
+        ]
+        for record, missing_field in invalid_records:
+            with self.subTest(missing_field=missing_field, record=record):
+                with tempfile.TemporaryDirectory() as tmp:
+                    findings = Path(tmp) / "findings.jsonl"
+                    sources = Path(tmp) / "sources.jsonl"
+                    self._write_jsonl(findings, [record])
+                    self._write_jsonl(sources, [{"source_url": "https://example.com/source"}])
+                    with patch("workforce_intelligence.sheet_publisher.publish_to_google_sheets") as publish:
+                        with self.assertRaisesRegex(RuntimeError, missing_field):
+                            publish_validated_history(findings, sources)
+                        publish.assert_not_called()
+
+    def test_duplicate_finding_keys_refuse_publication(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            findings = Path(tmp) / "findings.jsonl"
+            sources = Path(tmp) / "sources.jsonl"
+            self._write_jsonl(findings, [
+                {"finding_key": "same-key", "source_url": "https://example.com/one"},
+                {"finding_key": "same-key", "source_url": "https://example.com/two"},
+            ])
+            self._write_jsonl(sources, [{"source_url": "https://example.com/source"}])
+            with patch("workforce_intelligence.sheet_publisher.publish_to_google_sheets") as publish:
+                with self.assertRaisesRegex(RuntimeError, "duplicate finding_key"):
+                    publish_validated_history(findings, sources)
+                publish.assert_not_called()
+
     def test_valid_history_publishes_cumulative_records_without_mutating_files(self):
         with tempfile.TemporaryDirectory() as tmp:
             findings = Path(tmp) / "findings.jsonl"

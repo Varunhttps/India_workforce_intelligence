@@ -32,6 +32,31 @@ def load_jsonl_records(path: str | Path, label: str) -> list[dict]:
     return records
 
 
+def validate_finding_history(records: list[dict]) -> None:
+    """Reject cumulative finding records without stable identity or source provenance."""
+    seen_keys = set()
+    for index, record in enumerate(records, 1):
+        finding_key = record.get("finding_key")
+        source_url = record.get("source_url")
+        if not isinstance(finding_key, str) or not finding_key.strip():
+            raise RuntimeError(
+                f"Findings history record {index} must have a non-empty string finding_key; "
+                "spreadsheet left unchanged."
+            )
+        if not isinstance(source_url, str) or not source_url.strip():
+            raise RuntimeError(
+                f"Findings history record {index} must have a non-empty string source_url; "
+                "spreadsheet left unchanged."
+            )
+        normalized_key = finding_key.strip()
+        if normalized_key in seen_keys:
+            raise RuntimeError(
+                f"Findings history contains duplicate finding_key at record {index}; "
+                "spreadsheet left unchanged."
+            )
+        seen_keys.add(normalized_key)
+
+
 def publish_validated_history(history_path: str | Path, source_history_path: str | Path) -> str:
     """Publish only non-empty, structurally valid cumulative histories.
 
@@ -46,6 +71,7 @@ def publish_validated_history(history_path: str | Path, source_history_path: str
         raise RuntimeError("Refusing to publish empty source history; spreadsheet left unchanged.")
     if any(not (record.get("source_url") or record.get("Source URL")) for record in sources):
         raise RuntimeError("Source history contains a record without a URL; spreadsheet left unchanged.")
+    validate_finding_history(findings)
 
     return publish_to_google_sheets(
         [],
